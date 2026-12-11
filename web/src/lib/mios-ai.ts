@@ -530,7 +530,13 @@ function applyTaskUpdate(state: AiState, raw: unknown): AiState {
     owner: status === 'waiting_for_user' || outcome ? 'human' : next.owner,
     waiting,
     running: outcome ? false : next.running,
-    confirm: status === 'waiting_for_user' && typeof data.confirm === 'string' && data.confirm ? cleanText(data.confirm, LIMIT_LINE) : null
+    // the engine repeats 'paused' every second while it waits: that keeps the waiting call
+    confirm:
+      status === 'waiting_for_user' && typeof data.confirm === 'string' && data.confirm
+        ? cleanText(data.confirm, LIMIT_LINE)
+        : status === 'paused' || status === 'waiting_for_user'
+          ? next.confirm
+          : null
   };
 
   let at = lastRunIndex(next.items);
@@ -693,7 +699,13 @@ function applyStatus(state: AiState, raw: unknown): AiState {
     waiting: running && paused,
     phase: running ? (paused ? 'paused' : 'agent') : 'idle',
     round: typeof eng.current_round === 'number' ? eng.current_round : state.round,
-    maxRounds: typeof eng.max_rounds === 'number' ? eng.max_rounds : state.maxRounds
+    maxRounds: typeof eng.max_rounds === 'number' ? eng.max_rounds : state.maxRounds,
+    confirm:
+      typeof eng.confirm === 'string' && eng.confirm
+        ? cleanText(eng.confirm, LIMIT_LINE)
+        : 'confirm' in eng || !running
+          ? null
+          : state.confirm
   };
   if (running && lastRunIndex(next.items) < 0) {
     next = push(next, {

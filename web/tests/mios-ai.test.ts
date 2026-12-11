@@ -527,3 +527,16 @@ test('Ask MiOS AI: tools used, a waiting call keeps the turn open, Run resumes i
   turn = s.items[s.items.length - 1];
   assert.ok(turn.kind === 'ask' && turn.finished && turn.answer === 'Up 3 days.' && turn.tools?.length === 2);
 });
+
+test('the waiting call survives the engine\'s repeated "paused" updates and comes back from /get_status', () => {
+  let s = reduceAi(initialAiState, { type: 'run-start' });
+  s = reduceAi(s, { type: 'task_update', data: { status: 'waiting_for_user', confirm: 'mios.run_bash {}' } });
+  s = reduceAi(s, { type: 'task_update', data: { status: 'paused', log: 'Waiting for user input...' } });
+  assert.equal(s.confirm, 'mios.run_bash {}');
+  s = reduceAi(s, { type: 'task_update', data: { status: 'running' } });
+  assert.equal(s.confirm, null);
+  s = reduceAi(s, { type: 'status', data: { status: 'running', paused: true, engine: { confirm: 'mios.x {}', is_paused: true } } });
+  assert.equal(s.confirm, 'mios.x {}');
+  s = reduceAi(s, { type: 'status', data: { status: 'running', engine: { confirm: null } } });
+  assert.equal(s.confirm, null);
+});
