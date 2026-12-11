@@ -53,20 +53,34 @@ export const Panel = ({
     null
   );
 
+  // A press anywhere in the top row (tabs included, not the pin/close buttons) becomes a move once the pointer has
+  // travelled MOVE_SLOP px; a shorter press stays a click, so the tabs still switch.
+  const MOVE_SLOP = 4;
+  const pendingRef = useRef<{ x: number; y: number; id: number } | null>(null);
+
   function onHeadPointerDown(e: PointerEvent<HTMLDivElement>) {
     if (!movable || e.button !== 0) return;
-    // the tabs, pin and close buttons keep their clicks
-    if ((e.target as HTMLElement).closest('button, a, input, select, textarea')) return;
-    e.preventDefault();
+    if ((e.target as HTMLElement).closest('.mios-icon-btn, a, input, select, textarea')) return;
+    pendingRef.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  }
+
+  function startMove(e: PointerEvent<HTMLDivElement>, from: { x: number; y: number }) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const base = offset ?? { x: 0, y: 0 };
-    moveRef.current = { x: e.clientX, y: e.clientY, base, current: base };
+    moveRef.current = { x: from.x, y: from.y, base, current: base };
     document.body.classList.add('mios-moving');
   }
 
   function onHeadPointerMove(e: PointerEvent<HTMLDivElement>) {
+    const pending = pendingRef.current;
+    if (pending && !moveRef.current) {
+      if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) < MOVE_SLOP) return;
+      pendingRef.current = null;
+      startMove(e, pending);
+    }
     const move = moveRef.current;
     if (!move) return;
+    e.preventDefault();
     const aside = e.currentTarget.parentElement;
     const wanted = { x: move.base.x + e.clientX - move.x, y: move.base.y + e.clientY - move.y };
     move.current = aside
@@ -79,11 +93,19 @@ export const Panel = ({
   }
 
   function onHeadPointerUp(e: PointerEvent<HTMLDivElement>) {
+    pendingRef.current = null;
     const move = moveRef.current;
     if (!move) return;
-    e.currentTarget.releasePointerCapture(e.pointerId);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     moveRef.current = null;
     document.body.classList.remove('mios-moving');
+    // the click that ends a drag must not switch a tab
+    const swallow = (ev: Event) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+    };
+    window.addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
     if (move.current.x !== move.base.x || move.current.y !== move.base.y) onMove?.(move.current);
     setDragOffset(null);
   }
