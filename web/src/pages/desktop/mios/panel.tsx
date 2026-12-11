@@ -161,7 +161,7 @@ export const Panel = ({
         onPointerUp={onHeadPointerUp}
         onPointerCancel={onHeadPointerUp}
         onDoubleClick={(e) => {
-          if (movable && !(e.target as HTMLElement).closest('button')) onMove?.(null);
+          if (movable && offset && !(e.target as HTMLElement).closest('.mios-icon-btn')) onMove?.(null);
         }}
       >
         {header ?? <span className="mios-title">{title}</span>}

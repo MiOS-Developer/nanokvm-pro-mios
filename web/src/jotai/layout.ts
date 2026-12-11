@@ -107,3 +107,26 @@ export const miosAiModeAtom = atom(
     }
   }
 );
+
+// "include screen" for Ask turns, kept across pin/unpin and reloads (off by default: a frame leaves the KVM only
+// when the operator ticks it).
+const AI_SCREEN_KEY = 'nano-kvm-mios-ai-screen';
+function readAiScreen(): boolean {
+  try {
+    return localStorage.getItem(AI_SCREEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+const baseAiScreenAtom = atom<boolean>(readAiScreen());
+export const miosAiScreenAtom = atom(
+  (get) => get(baseAiScreenAtom),
+  (_get, set, on: boolean) => {
+    set(baseAiScreenAtom, on);
+    try {
+      localStorage.setItem(AI_SCREEN_KEY, on ? '1' : '0');
+    } catch {
+      /* private mode: the choice lasts this page */
+    }
+  }
+);

@@ -19,6 +19,7 @@ const en = {
         closePanel: 'Close panel',
         resize: 'Drag to resize; double-click for the golden size',
         move: 'Drag to move; double-click to dock it again',
+        openAi: 'MiOS AI',
       },
       ai: {
         tab: 'AI',

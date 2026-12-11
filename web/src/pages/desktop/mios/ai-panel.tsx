@@ -13,7 +13,7 @@ import {
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 
-import { miosAiModeAtom } from '@/jotai/layout.ts';
+import { miosAiModeAtom, miosAiScreenAtom } from '@/jotai/layout.ts';
 
 import { AiItem, AiStep, composerAction } from '@/lib/mios-ai.ts';
 
@@ -224,7 +224,7 @@ export const AiPanel = () => {
   const ai = useMiosAi();
 
   const [mode, setMode] = useAtom(miosAiModeAtom);
-  const [withScreen, setWithScreen] = useState(false);
+  const [withScreen, setWithScreen] = useAtom(miosAiScreenAtom);
   const [text, setText] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);

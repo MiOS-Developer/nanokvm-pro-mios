@@ -9,6 +9,10 @@ import { miosLayoutAtom } from '@/jotai/layout.ts';
 
 import * as api from '@/api/extensions/assistant';
 
+function isMiosView() {
+  return document.body.classList.contains('mios-desktop') && window.matchMedia('(min-width: 850px)').matches;
+}
+
 export function AIAssistant() {
   const { t } = useTranslation();
   const [modalOpen, setModalOpen] = useState(false);
@@ -20,7 +24,7 @@ export function AIAssistant() {
   // In the MiOS view the assistant IS the AI panel (AI Mode, bridged to this login): open it there.
   // The stock install/try dialog stays for the small-screen view, which has no side panels.
   function openAssistant() {
-    if (document.body.classList.contains('mios-desktop') && window.matchMedia('(min-width: 850px)').matches) {
+    if (isMiosView()) {
       setLayout((prev) => ({ ...prev, right: { ...prev.right, open: true }, rightTab: 'ai' }));
       return;
     }
@@ -83,7 +87,7 @@ export function AIAssistant() {
 
   return (
     <div className="flex">
-      <Tooltip title={t('assistant.title')} mouseEnterDelay={0.6} placement="bottom">
+      <Tooltip title={isMiosView() ? t('mios.layout.openAi') : t('assistant.title')} mouseEnterDelay={0.6} placement="bottom">
         <div
           className="flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded text-neutral-300 hover:bg-neutral-700/80 hover:text-white"
           onClick={openAssistant}
