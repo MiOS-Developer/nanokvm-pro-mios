@@ -157,6 +157,7 @@ const SSOT_ALIASES: Record<string, string> = { vision_model: 'model_name', endpo
 const AiSettings = ({ onClose }: { onClose: () => void }) => {
   const { t } = useTranslation();
   const [values, setValues] = useState<Settings | null>(null);
+  const [showTools, setShowTools] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -211,15 +212,19 @@ const AiSettings = ({ onClose }: { onClose: () => void }) => {
           </label>
         ))}
       {message && <div className="mios-note">{message}</div>}
-      <a
+      <button
+        type="button"
         className="mios-ctl mios-ctl-outline mios-ai-tools-link"
-        href="/api/mios/ai/mios/mcp/page"
-        target="_blank"
-        rel="noopener"
         title={t('mios.ai.settings.toolsHint')}
+        onClick={() => setShowTools(!showTools)}
       >
         {t('mios.ai.settings.tools')}
-      </a>
+      </button>
+      {showTools && (
+        // In the page itself, not a new tab: a home-screen app (iPhone PWA) keeps its own cookies, so a
+        // new tab would open without the NanoKVM login.
+        <iframe className="mios-ai-tools-frame" src="/api/mios/ai/mios/mcp/page" title={t('mios.ai.settings.tools')} />
+      )}
       {values && (
         <button type="submit" className="mios-ctl mios-ctl-outline">
           {t('mios.ai.settings.save')}

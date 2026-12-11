@@ -1596,3 +1596,11 @@ body.mios-moving .mios-panel {
   opacity: 0.85;
   color: var(--mios-warning);
 }
+
+.mios-ai-tools-frame {
+  width: 100%;
+  height: 320px;
+  border: 0;
+  border-radius: var(--mios-radius, 16px);
+  background: transparent;
+}
