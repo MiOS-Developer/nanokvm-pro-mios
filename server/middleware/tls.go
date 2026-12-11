@@ -10,8 +10,8 @@ func Tls() gin.HandlerFunc {
 		SSLRedirect:          false,
 		STSSeconds:           31536000,
 		STSIncludeSubdomains: true,
-		FrameDeny:            true,
-		ContentTypeNosniff:   true,
+		// framing is set by Frame() (CSP frame-ancestors), not X-Frame-Options: DENY
+		ContentTypeNosniff: true,
 	})
 
 	secureFunc := func(c *gin.Context) {

@@ -17,7 +17,8 @@ const en = {
         leftPanel: 'Tools panel',
         rightPanel: 'AI and signal panel',
         closePanel: 'Close panel',
-        resize: 'Drag to resize; double-click for the golden size'
+        resize: 'Drag to resize; double-click for the golden size',
+        move: 'Drag to move; double-click to dock it again',
       },
       ai: {
         tab: 'AI',

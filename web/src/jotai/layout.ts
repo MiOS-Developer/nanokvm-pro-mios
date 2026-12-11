@@ -10,6 +10,8 @@ export type MiosPanelState = {
   open: boolean;
   // width in px; null = the golden split of the window
   width: number | null;
+  // floating only: where the panel was dragged to, from its docked corner; null = docked
+  offset: { x: number; y: number } | null;
 };
 
 // The right panel's tabs: MiOS AI chat (the Portal's chat panel), the signal tools, the KVM terminal.
@@ -25,10 +27,16 @@ export type MiosLayout = {
 
 export const defaultMiosLayout: MiosLayout = {
   mode: 'pinned',
-  left: { open: true, width: null },
-  right: { open: true, width: null },
+  left: { open: true, width: null, offset: null },
+  right: { open: true, width: null, offset: null },
   rightTab: 'ai'
 };
+
+function parseOffset(value: unknown): { x: number; y: number } | null {
+  if (!value || typeof value !== 'object') return null;
+  const { x, y } = value as Record<string, unknown>;
+  return typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+}
 
 function parsePanel(value: unknown, fallback: MiosPanelState): MiosPanelState {
   if (!value || typeof value !== 'object') return fallback;
@@ -38,7 +46,8 @@ function parsePanel(value: unknown, fallback: MiosPanelState): MiosPanelState {
 
   return {
     open: typeof panel.open === 'boolean' ? panel.open : fallback.open,
-    width: typeof width === 'number' && Number.isFinite(width) && width > 0 ? width : null
+    width: typeof width === 'number' && Number.isFinite(width) && width > 0 ? width : null,
+    offset: parseOffset(panel.offset)
   };
 }
 
@@ -66,5 +75,35 @@ export const miosLayoutAtom = atom(
     const next = typeof update === 'function' ? update(get(baseLayoutAtom)) : update;
     set(baseLayoutAtom, next);
     storage.setMiosLayout(next);
+  }
+);
+
+// The AI composer's mode, kept across pin/unpin and reloads. Ask (a question, nothing touches the host) is the
+// default: Operate drives the host's keyboard and mouse, so it is only ever chosen on purpose.
+export type MiosAiMode = 'operate' | 'ask';
+const AI_MODE_KEY = 'nano-kvm-mios-ai-mode';
+
+export function parseMiosAiMode(value: unknown): MiosAiMode {
+  return value === 'operate' ? 'operate' : 'ask';
+}
+
+function readAiMode(): MiosAiMode {
+  try {
+    return parseMiosAiMode(localStorage.getItem(AI_MODE_KEY));
+  } catch {
+    return 'ask';
+  }
+}
+
+const baseAiModeAtom = atom<MiosAiMode>(readAiMode());
+export const miosAiModeAtom = atom(
+  (get) => get(baseAiModeAtom),
+  (_get, set, mode: MiosAiMode) => {
+    set(baseAiModeAtom, mode);
+    try {
+      localStorage.setItem(AI_MODE_KEY, mode);
+    } catch {
+      /* private mode: the choice lasts this page */
+    }
   }
 );

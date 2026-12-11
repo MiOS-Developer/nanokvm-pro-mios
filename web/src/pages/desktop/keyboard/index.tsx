@@ -6,6 +6,7 @@ import { KeyboardReport } from '@/lib/keyboard.ts';
 import { isModifier } from '@/lib/keymap';
 import { client, MessageEvent } from '@/lib/websocket.ts';
 import { isKeyboardEnableAtom } from '@/jotai/keyboard.ts';
+import { isLocalKeyTarget } from '@/lib/mios-panel.ts';
 
 import { Recorder } from './recorder.tsx';
 import { useAltGr } from './useAltGr.ts';
@@ -49,6 +50,7 @@ export const Keyboard = () => {
     function handleKeyDown(event: KeyboardEvent) {
       if (!isKeyboardEnabled) return;
       if (isComposing.current || event.isComposing) return;
+      if (isLocalKeyTarget(event.target)) return;
 
       event.preventDefault();
       event.stopPropagation();
@@ -73,10 +75,13 @@ export const Keyboard = () => {
       if (!isKeyboardEnabled) return;
       if (isComposing.current || event.isComposing) return;
 
+      const code = normalizeKeyCode(os, event);
+      // a key pressed on the host is always released there, even if focus moved into a page field meanwhile
+      if (isLocalKeyTarget(event.target) && !(code && pressedKeys.current.has(code))) return;
+
       event.preventDefault();
       event.stopPropagation();
 
-      const code = normalizeKeyCode(os, event);
       if (!code) return;
 
       // Handle leader key release

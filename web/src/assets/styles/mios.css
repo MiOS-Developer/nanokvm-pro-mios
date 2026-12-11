@@ -1570,3 +1570,18 @@ body.mios-sizing .mios-panel {
 .mios-auth .ant-form-item-explain-error {
   color: color-mix(in srgb, var(--mios-error) 75%, white);
 }
+
+/* a floating panel is moved by its top row (the buttons in it keep their clicks) */
+.mios-shell[data-mode='unpinned'] .mios-phead-move {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+body.mios-moving,
+body.mios-moving * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+body.mios-moving .mios-panel {
+  transition: none;
+}

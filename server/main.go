@@ -66,6 +66,7 @@ func run() {
 	r := gin.New()
 	_ = r.SetTrustedProxies(nil)
 	r.Use(gin.Recovery())
+	r.Use(middleware.Frame())
 
 	if conf.Authentication == "disable" {
 		r.Use(cors.AllowAll())

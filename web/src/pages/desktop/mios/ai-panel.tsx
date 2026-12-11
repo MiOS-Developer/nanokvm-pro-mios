@@ -10,13 +10,15 @@ import {
   SparklesIcon,
   XIcon
 } from 'lucide-react';
+import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
+
+import { miosAiModeAtom } from '@/jotai/layout.ts';
 
 import { AiItem, AiStep, composerAction } from '@/lib/mios-ai.ts';
 
 import { miosAi, useMiosAi } from './ai-client.ts';
 
-type Mode = 'operate' | 'ask';
 
 const Step = ({ step }: { step: AiStep }) => (
   <li className="mios-ai-step">
@@ -221,7 +223,7 @@ export const AiPanel = () => {
   const { t } = useTranslation();
   const ai = useMiosAi();
 
-  const [mode, setMode] = useState<Mode>('operate');
+  const [mode, setMode] = useAtom(miosAiModeAtom);
   const [withScreen, setWithScreen] = useState(false);
   const [text, setText] = useState('');
   const [showSettings, setShowSettings] = useState(false);

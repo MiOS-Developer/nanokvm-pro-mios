@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"reflect"
 	"testing"
 
 	"github.com/spf13/viper"
@@ -26,7 +27,7 @@ func loadMiosAi(t *testing.T, doc string) MiosAi {
 
 func TestMiosAiMissingBlockTakesDefaults(t *testing.T) {
 	got := loadMiosAi(t, "proto: https\n")
-	if got != defaultMiosAi {
+	if !reflect.DeepEqual(got, defaultMiosAi) {
 		t.Fatalf("got %+v, want %+v", got, defaultMiosAi)
 	}
 	if !got.Enabled {
@@ -42,7 +43,7 @@ func TestMiosAiExplicitDisable(t *testing.T) {
 	want := defaultMiosAi
 	want.Enabled = false
 	want.Upstream = "http://127.0.0.1:5001"
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
@@ -55,7 +56,7 @@ func TestMiosAiDefaultFileRoundTrip(t *testing.T) {
 	if !bytes.Contains(data, []byte("mios_ai:")) || !bytes.Contains(data, []byte("upstream: http://127.0.0.1:5000")) {
 		t.Fatalf("default config file lacks the mios_ai block:\n%s", data)
 	}
-	if got := loadMiosAi(t, string(data)); got != defaultMiosAi {
+	if got := loadMiosAi(t, string(data)); !reflect.DeepEqual(got, defaultMiosAi) {
 		t.Fatalf("got %+v, want %+v", got, defaultMiosAi)
 	}
 }

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from 'react-responsive';
 
 import { fitPanelWidth, MiosPanelSide, pinnedPanelWidths } from '@/lib/mios-theme.ts';
-import { miosLayoutAtom, MiosRightTab } from '@/jotai/layout.ts';
+import { miosLayoutAtom, MiosPanelState, MiosRightTab } from '@/jotai/layout.ts';
 
 import { Menu } from '../menu';
 import { Screen } from '../screen';
@@ -74,7 +74,7 @@ export const MiosShell = () => {
     mode === 'pinned'
   );
 
-  function setPanel(side: MiosPanelSide, patch: Partial<{ open: boolean; width: number | null }>) {
+  function setPanel(side: MiosPanelSide, patch: Partial<MiosPanelState>) {
     setLayout((prev) => ({ ...prev, [side]: { ...prev[side], ...patch } }));
   }
 
@@ -157,6 +157,9 @@ export const MiosShell = () => {
           onResize={(width) => setPanel('left', { width })}
           onResetSize={() => setPanel('left', { width: null })}
           onClose={() => setPanel('left', { open: false })}
+          movable={mode === 'unpinned'}
+          offset={layout.left.offset}
+          onMove={(offset) => setPanel('left', { offset })}
           actions={pin}
         >
           <ToolsPanel />
@@ -173,6 +176,9 @@ export const MiosShell = () => {
           onResize={(width) => setPanel('right', { width })}
           onResetSize={() => setPanel('right', { width: null })}
           onClose={() => setPanel('right', { open: false })}
+          movable={mode === 'unpinned'}
+          offset={layout.right.offset}
+          onMove={(offset) => setPanel('right', { offset })}
           actions={pin}
         >
           {tab === 'ai' && <AiPanel />}

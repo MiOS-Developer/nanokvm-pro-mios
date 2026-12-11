@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { XIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { clampOffset } from '@/lib/mios-panel.ts';
 import { MiosPanelSide } from '@/lib/mios-theme.ts';
 
 type PanelProps = {
@@ -17,8 +18,13 @@ type PanelProps = {
   onResetSize: () => void;
   onClose: () => void;
   actions?: ReactNode;
+  // floating panels: dragged by the top row; the offset from the docked place (null = docked)
+  movable?: boolean;
+  offset?: { x: number; y: number } | null;
+  onMove?: (offset: { x: number; y: number } | null) => void;
   children: ReactNode;
 };
+
 
 // A MiOS glass panel (the Portal's side panel; the glass itself is .mios-glass in mios.css): resized by dragging its inner edge, a double click
 // gives the golden size back. Pinned or floating is decided by the shell around it.
@@ -32,12 +38,57 @@ export const Panel = ({
   onResetSize,
   onClose,
   actions,
+  movable = false,
+  offset = null,
+  onMove,
   children
 }: PanelProps) => {
   const { t } = useTranslation();
 
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const dragRef = useRef<{ x: number; width: number; current: number } | null>(null);
+
+  const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
+  const moveRef = useRef<{ x: number; y: number; base: { x: number; y: number }; current: { x: number; y: number } } | null>(
+    null
+  );
+
+  function onHeadPointerDown(e: PointerEvent<HTMLDivElement>) {
+    if (!movable || e.button !== 0) return;
+    // the tabs, pin and close buttons keep their clicks
+    if ((e.target as HTMLElement).closest('button, a, input, select, textarea')) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const base = offset ?? { x: 0, y: 0 };
+    moveRef.current = { x: e.clientX, y: e.clientY, base, current: base };
+    document.body.classList.add('mios-moving');
+  }
+
+  function onHeadPointerMove(e: PointerEvent<HTMLDivElement>) {
+    const move = moveRef.current;
+    if (!move) return;
+    const aside = e.currentTarget.parentElement;
+    const wanted = { x: move.base.x + e.clientX - move.x, y: move.base.y + e.clientY - move.y };
+    move.current = aside
+      ? clampOffset(wanted, aside.getBoundingClientRect(), dragOffset ?? move.base, {
+          width: window.innerWidth,
+          height: window.innerHeight
+        })
+      : wanted;
+    setDragOffset(move.current);
+  }
+
+  function onHeadPointerUp(e: PointerEvent<HTMLDivElement>) {
+    const move = moveRef.current;
+    if (!move) return;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    moveRef.current = null;
+    document.body.classList.remove('mios-moving');
+    if (move.current.x !== move.base.x || move.current.y !== move.base.y) onMove?.(move.current);
+    setDragOffset(null);
+  }
+
+  const shown = movable ? (dragOffset ?? offset) : null;
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return;
@@ -75,10 +126,22 @@ export const Panel = ({
   return (
     <aside
       className={clsx('mios-panel mios-glass', side === 'left' ? 'mios-slot-left' : 'mios-slot-right')}
-      style={{ width: dragWidth ?? width }}
+      style={{ width: dragWidth ?? width, translate: shown ? `${shown.x}px ${shown.y}px` : undefined }}
       aria-label={title}
+      data-kvm-keys="local"
+      data-moved={shown ? 'true' : undefined}
     >
-      <div className="mios-phead">
+      <div
+        className={clsx('mios-phead', movable && 'mios-phead-move')}
+        title={movable ? t('mios.layout.move') : undefined}
+        onPointerDown={onHeadPointerDown}
+        onPointerMove={onHeadPointerMove}
+        onPointerUp={onHeadPointerUp}
+        onPointerCancel={onHeadPointerUp}
+        onDoubleClick={(e) => {
+          if (movable && !(e.target as HTMLElement).closest('button')) onMove?.(null);
+        }}
+      >
         {header ?? <span className="mios-title">{title}</span>}
         {actions}
         <button

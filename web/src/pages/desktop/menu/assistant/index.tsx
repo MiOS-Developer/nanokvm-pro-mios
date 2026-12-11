@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { GithubOutlined } from '@ant-design/icons';
 import { Button, Divider, Modal, Tooltip } from 'antd';
 import { BotMessageSquare } from 'lucide-react';
+import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
+
+import { miosLayoutAtom } from '@/jotai/layout.ts';
 
 import * as api from '@/api/extensions/assistant';
 
@@ -12,6 +15,17 @@ export function AIAssistant() {
   const [content, setContent] = useState<string[]>([]);
   const [intro, setIntro] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState<'' | 'install' | 'run'>('');
+  const setLayout = useSetAtom(miosLayoutAtom);
+
+  // In the MiOS view the assistant IS the AI panel (AI Mode, bridged to this login): open it there.
+  // The stock install/try dialog stays for the small-screen view, which has no side panels.
+  function openAssistant() {
+    if (document.body.classList.contains('mios-desktop') && window.matchMedia('(min-width: 850px)').matches) {
+      setLayout((prev) => ({ ...prev, right: { ...prev.right, open: true }, rightTab: 'ai' }));
+      return;
+    }
+    setModalOpen(true);
+  }
 
   function install() {
     if (isLoading !== '') return;
@@ -72,7 +86,7 @@ export function AIAssistant() {
       <Tooltip title={t('assistant.title')} mouseEnterDelay={0.6} placement="bottom">
         <div
           className="flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded text-neutral-300 hover:bg-neutral-700/80 hover:text-white"
-          onClick={() => setModalOpen(true)}
+          onClick={openAssistant}
         >
           <BotMessageSquare size={18} />
         </div>

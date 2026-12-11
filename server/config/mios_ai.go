@@ -24,6 +24,9 @@ type MiosAi struct {
 	// the app as X-Mios-Proxy-Key on every proxied request; the app reads it
 	// and treats a loopback request carrying it like its token holder.
 	ProxyKeyPath string `yaml:"proxy_key_path" mapstructure:"proxy_key_path"`
+	// FrameAncestors are extra https origins that may show the KVM page in a
+	// frame, beyond itself and (reached by its tailnet name) its own tailnet.
+	FrameAncestors []string `yaml:"frame_ancestors,omitempty" mapstructure:"frame_ancestors"`
 }
 
 var defaultMiosAi = MiosAi{
