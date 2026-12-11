@@ -15,6 +15,7 @@ import { miosLayoutAtom } from '@/jotai/layout.ts';
 import { videoModeAtom } from '@/jotai/screen.ts';
 
 import { SerialPort } from '../menu/terminal/serial-port.tsx';
+import { FirmwareSection } from './firmware-section.tsx';
 
 // The Portal's tab / tool sidebar for the KVM: the session, input and terminal tools.
 export const ToolsPanel = () => {
@@ -86,6 +87,8 @@ export const ToolsPanel = () => {
           <span className="mios-label">{t('fullscreen.toggle')}</span>
         </button>
       </div>
+
+      <FirmwareSection />
 
       <div className="mios-list">
         <div className="mios-section-title">{t('terminal.title')}</div>

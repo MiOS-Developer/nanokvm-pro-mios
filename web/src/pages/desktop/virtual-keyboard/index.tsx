@@ -3,7 +3,7 @@ import { AppleOutlined, WindowsOutlined } from '@ant-design/icons';
 import clsx from 'clsx';
 import { useAtom } from 'jotai';
 import { XIcon } from 'lucide-react';
-import { KeyboardButtonTheme, KeyboardReact as Keyboard } from 'react-simple-keyboard';
+import { KeyboardReact as Keyboard, KeyboardButtonTheme } from 'react-simple-keyboard';
 import { Drawer } from 'vaul';
 
 import 'react-simple-keyboard/build/css/index.css';
@@ -15,6 +15,7 @@ import { useMediaQuery } from 'react-responsive';
 
 import { getKeycode, getModifierBit } from '@/lib/keymap.ts';
 import * as storage from '@/lib/localstorage.ts';
+import { comboReports, KEY_COMBOS, KeyCombo } from '@/lib/mios-firmware.ts';
 import { client, MessageEvent } from '@/lib/websocket.ts';
 import { isKeyboardOpenAtom } from '@/jotai/keyboard.ts';
 
@@ -26,6 +27,19 @@ import {
   modifierKeys,
   specialKeyMap
 } from './virtual-keys.ts';
+
+// '{controlleft}' -> 'Ctrl', for the sticky-modifier chips
+function stickyLabel(key: string) {
+  const name = key.replace(/[{}]/g, '').replace(/(left|right)$/, '');
+  const labels: Record<string, string> = {
+    control: 'Ctrl',
+    shift: 'Shift',
+    alt: 'Alt',
+    meta: 'Meta',
+    win: 'Win'
+  };
+  return labels[name] ?? name;
+}
 
 type VirtualKeyboardProps = {
   // docked: the full keyboard sits under the video in the MiOS layout (no drawer)
@@ -189,6 +203,22 @@ export const VirtualKeyboard = ({ docked = false }: VirtualKeyboardProps) => {
     client.send(data);
   }
 
+  // A combo from the combos row: its reports go out over the same keyboard path, spaced so the
+  // host sees the modifiers held while the key is tapped. Latched (sticky) modifiers stay latched.
+  function sendCombo(combo: KeyCombo) {
+    let at = 0;
+    comboReports(combo).forEach((report) => {
+      at += report.delayMs;
+      setTimeout(() => send(report.modifier, report.code), at);
+    });
+  }
+
+  // Drop the latched (sticky) modifiers without sending a key.
+  function releaseModifiers() {
+    setActiveModifierKeys([]);
+    send(0, 0);
+  }
+
   function selectSystem(system: string) {
     setKeyboardSystem(system);
     storage.setKeyboardSystem(system);
@@ -273,6 +303,37 @@ export const VirtualKeyboard = ({ docked = false }: VirtualKeyboardProps) => {
           >
             <XIcon size={16} />
           </button>
+        </div>
+
+        <div className="mios-combos" role="toolbar" aria-label={t('mios.keyboard.combos')}>
+          {KEY_COMBOS.map((combo) => (
+            <button
+              key={combo.id}
+              type="button"
+              className="mios-combo"
+              title={t('mios.keyboard.sendCombo', { combo: combo.label })}
+              onClick={() => sendCombo(combo)}
+            >
+              {combo.label}
+            </button>
+          ))}
+          <span className="mios-combos-sticky" role="status">
+            {activeModifierKeys.length > 0 ? (
+              <>
+                <span>{t('mios.keyboard.sticky')}</span>
+                {activeModifierKeys.map((key) => (
+                  <span key={key} className="mios-chip" data-tone="warn">
+                    {stickyLabel(key)}
+                  </span>
+                ))}
+                <button type="button" className="mios-combo" onClick={releaseModifiers}>
+                  {t('mios.keyboard.release')}
+                </button>
+              </>
+            ) : (
+              <span className="text-neutral-400">{t('mios.keyboard.stickyHint')}</span>
+            )}
+          </span>
         </div>
 
         {keyboards}

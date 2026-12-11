@@ -115,6 +115,16 @@ export function setHdmiRecovery(enabled: boolean) {
   return http.post('/api/vm/hdmi/recovery', { enabled });
 }
 
+// HDMI capture assist: firmware-friendly EDID / loop-out while the host shows no usable picture
+// (servers without it answer 404)
+export function getHdmiAssist() {
+  return http.get('/api/vm/hdmi/assist');
+}
+
+export function setHdmiAssist(enabled: boolean) {
+  return http.post('/api/vm/hdmi/assist', { enabled });
+}
+
 // get SSH state
 export function getSSHState() {
   return http.get('/api/vm/ssh');

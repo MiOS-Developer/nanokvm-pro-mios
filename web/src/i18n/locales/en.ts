@@ -49,7 +49,69 @@ const en = {
         unavailable: 'This NanoKVM server offers no HDMI switches.'
       },
       keyboard: {
-        close: 'Close keyboard'
+        close: 'Close keyboard',
+        combos: 'Key combinations',
+        sendCombo: 'Send {{combo}} to the host',
+        sticky: 'Sticky:',
+        stickyHint: 'Click a modifier to latch it for the next key',
+        release: 'Release'
+      },
+      firmware: {
+        title: 'Firmware / BIOS',
+        hold: 'Hold',
+        interval: 'Repeat',
+        resetDel: 'Reset + hold Del',
+        resetF11: 'Reset + hold F11 (boot menu)',
+        holdF2: 'Hold F2',
+        holdEsc: 'Hold Esc',
+        resets: 'reset',
+        holding: 'Holding {{key}}',
+        left: '{{seconds}} s left',
+        cancelMacro: 'Cancel',
+        cancel: 'Cancel',
+        failed: 'The firmware key macro failed',
+        confirmTitle: 'Reset the host?',
+        confirmBody:
+          'The host is reset at once (unsaved work is lost), then {{key}} is held for {{seconds}} s so the firmware opens.',
+        confirmOk: 'Reset now'
+      },
+      assist: {
+        title: 'Capture assist',
+        switch: 'Firmware capture assist',
+        desc: 'Use a firmware-friendly EDID and loop-out while the host shows no usable picture',
+        tip: 'Firmware (BIOS / POST) screens of some hosts give no stable picture with a high-resolution or merged EDID. While the signal is absent or flapping, the server switches to the saved firmware-friendly settings and restores the previous EDID and loop-out once the picture is stable.',
+        state: 'Assist',
+        active: 'Engaged',
+        idle: 'Watching',
+        saved: 'Restores',
+        loopout: 'loop-out',
+        on: 'on',
+        off: 'off',
+        log: 'Transition log',
+        logEmpty: 'No transitions yet.',
+        failed: 'Changing capture assist failed'
+      },
+      recovery: {
+        title: 'HDMI recovery status',
+        classification: 'Input',
+        input: 'Resolution',
+        episode: 'Pulses this episode',
+        total: 'Pulses in total',
+        off: 'Signal recovery is off: the watchdog only watches.',
+        class: {
+          unknown: 'Unknown',
+          stable: 'Stable',
+          settling: 'Settling',
+          unstable: 'Flapping',
+          absent: 'No signal'
+        }
+      },
+      edid: {
+        title: 'EDID',
+        current: 'Current EDID: {{edid}}',
+        failed: 'Switching the EDID failed',
+        loopoutWarning:
+          "HDMI loop-out is on: the splitter may merge the monitor's EDID into what the host sees."
       }
     },
     auth: {
@@ -109,7 +171,7 @@ const en = {
         authDescription: 'Please enter the AP password to continue',
         authFailed: 'Invalid AP password',
         passPlaceholder: 'AP password',
-        verifyBtn: 'Verify',
+        verifyBtn: 'Verify'
       }
     },
     notification: {
@@ -634,7 +696,8 @@ const en = {
           resetFailed: 'Failed to restore the official update server.',
           saved: 'Update server saved.',
           resetDone: 'Official update server restored.',
-          invalidUrl: 'Enter an HTTP(S) update server root without URL credentials or a manifest URL.',
+          invalidUrl:
+            'Enter an HTTP(S) update server root without URL credentials or a manifest URL.',
           save: 'Save',
           reset: 'Restore Official Source',
           confirmTitle: 'Use a custom update server?',
@@ -644,7 +707,8 @@ const en = {
           resetConfirmTitle: 'Restore the official update server?',
           resetConfirmDesc: 'Future update checks will use the official NanoKVM-Pro source again.',
           resetConfirm: 'Restore Official Source',
-          httpWarning: 'HTTP does not protect update traffic in transit. You must also trust every network between this device and the update server.',
+          httpWarning:
+            'HTTP does not protect update traffic in transit. You must also trust every network between this device and the update server.',
           ready: 'Update source changed. Check for application updates when ready.',
           previewDisabled: 'Preview Updates are unavailable while a custom update server is active.'
         },
@@ -655,12 +719,13 @@ const en = {
           inspectFailed: 'Failed to inspect the update package.',
           installFailed: 'Failed to start the update installation.',
           confirmTitle: 'Install update package?',
-          confirmDesc: 'The package was staged and inspected. Review its contents and risks before installation.',
+          confirmDesc:
+            'The package was staged and inspected. Review its contents and risks before installation.',
           install: 'Install Update',
           version: 'Target version: {{version}}',
           size: 'Package size: {{size}}',
           finished: 'The update completed successfully.',
-          refresh: 'Refresh Page',
+          refresh: 'Refresh Page'
         }
       },
       account: {

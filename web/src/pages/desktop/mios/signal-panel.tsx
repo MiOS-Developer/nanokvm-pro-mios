@@ -6,6 +6,9 @@ import { videoModeAtom, videoParametersAtom, videoStatusAtom } from '@/jotai/scr
 
 import { HdmiPassthroughSwitch, HdmiRecoverySwitch } from '../menu/hdmi/switches.tsx';
 import { HdmiCapture } from '../menu/settings/device/hdmi-capture.tsx';
+import { AssistSection } from './assist-section.tsx';
+import { EdidSection } from './edid-section.tsx';
+import { RecoveryStatus } from './recovery-status.tsx';
 
 function statusOf(status: VideoStatus): { key: string; tone: 'ok' | 'warn' | 'error' } {
   switch (status) {
@@ -24,7 +27,8 @@ function statusOf(status: VideoStatus): { key: string; tone: 'ok' | 'warn' | 'er
   }
 }
 
-// The right-hand panel: what the HDMI receiver sees, and the HDMI switches.
+// The right-hand panel: what the HDMI receiver sees, the HDMI switches, the recovery watchdog's
+// status, capture assist with its transition log, and the EDID presets.
 export const SignalPanel = () => {
   const { t } = useTranslation();
 
@@ -63,6 +67,12 @@ export const SignalPanel = () => {
         <HdmiPassthroughSwitch />
         <HdmiCapture />
       </div>
+
+      <RecoveryStatus />
+
+      <AssistSection />
+
+      <EdidSection />
 
       {videoStatus !== VideoStatus.Normal && (
         <div className="mios-card text-xs text-neutral-300">{t('mios.signal.noSignalHint')}</div>

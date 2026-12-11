@@ -575,3 +575,152 @@ body.mios-sizing .mios-panel {
   padding-inline: var(--mios-inset) !important;
   border-radius: var(--mios-corner-inner) !important;
 }
+
+/* ---------- firmware / BIOS tools, capture assist, EDID ---------- */
+.mios-row:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.mios-row:disabled:hover {
+  background: transparent;
+}
+.mios-row[aria-checked='true'] {
+  background: var(--mios-select-fill);
+}
+.mios-row.mios-danger {
+  color: color-mix(in srgb, var(--mios-error) 75%, white);
+}
+.mios-row.mios-danger:hover {
+  background: color-mix(in srgb, var(--mios-error) 35%, transparent);
+}
+
+.mios-fw-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--mios-inset);
+  padding: 2px var(--mios-inset) var(--mios-inset);
+}
+.mios-fw-inputs label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--mios-muted);
+  font-size: 11px;
+}
+.mios-fw-inputs .ant-input-number-group-wrapper {
+  width: 100%;
+}
+
+.mios-fw-running {
+  gap: var(--mios-inset);
+}
+.mios-meter {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--mios-surface);
+  overflow: hidden;
+}
+.mios-meter > div {
+  height: 100%;
+  background: var(--mios-cursor);
+  transition: width 250ms linear;
+}
+
+.mios-note {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mios-inset);
+  padding: var(--mios-inset) var(--mios-gap);
+  border-radius: var(--mios-corner-inner);
+  background: var(--mios-surface);
+  border: var(--mios-line);
+  color: var(--mios-subtle);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.mios-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+.mios-note[data-tone='warn'] {
+  color: color-mix(in srgb, var(--mios-warning) 70%, white);
+  border-color: color-mix(in srgb, var(--mios-warning) 45%, transparent);
+}
+.mios-note[data-tone='error'] {
+  color: color-mix(in srgb, var(--mios-error) 70%, white);
+  border-color: color-mix(in srgb, var(--mios-error) 45%, transparent);
+}
+
+.mios-truncate {
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
+  line-height: calc(var(--mios-control) + 2px);
+}
+
+/* the capture-assist transition log: newest first, mono, scrolls inside its card */
+.mios-log {
+  flex: none;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 11px;
+}
+.mios-log-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--mios-gap);
+  padding: 2px 0;
+  border-bottom: var(--mios-line);
+}
+.mios-log-row:last-child {
+  border-bottom: 0;
+}
+.mios-log-at {
+  color: var(--mios-muted);
+  font-variant-numeric: tabular-nums;
+}
+.mios-log-reason {
+  color: var(--mios-fg);
+}
+.mios-log-detail {
+  grid-column: 2;
+  color: var(--mios-subtle);
+  word-break: break-word;
+}
+
+/* the combos row of the docked keyboard */
+.mios-combos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mios-inset);
+  padding: var(--mios-inset) 0;
+}
+.mios-combo {
+  height: calc(var(--mios-control) + 6px);
+  padding: 0 var(--mios-gap);
+  border-radius: var(--mios-corner-inner);
+  background: var(--mios-surface);
+  border: var(--mios-line);
+  color: var(--mios-fg);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--mios-popup-ms) var(--mios-ease);
+}
+.mios-combo:hover {
+  background: var(--mios-hover-fill);
+}
+.mios-combo:active {
+  background: var(--mios-select-fill);
+}
+.mios-combos-sticky {
+  display: flex;
+  align-items: center;
+  gap: var(--mios-inset);
+  margin-inline-start: auto;
+  font-size: 11px;
+}

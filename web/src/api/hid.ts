@@ -53,3 +53,24 @@ export function getLeaderKey() {
 export function setLeaderKey(key: string) {
   return http.post('/api/hid/shortcut/leader-key', { key });
 }
+
+// firmware key macro: optionally reset the host, then tap `key` every interval_ms for hold_s
+// (servers without it answer 404)
+export function startFirmwareMacro(data: {
+  key: string;
+  hold_s: number;
+  interval_ms: number;
+  reset: boolean;
+}) {
+  return http.post('/api/hid/macro/firmware', data);
+}
+
+// firmware key macro state
+export function getFirmwareMacro() {
+  return http.get('/api/hid/macro/firmware');
+}
+
+// cancel a running firmware key macro
+export function cancelFirmwareMacro() {
+  return http.delete('/api/hid/macro/firmware');
+}
