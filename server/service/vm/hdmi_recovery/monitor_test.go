@@ -418,8 +418,32 @@ func TestAbsentWithConfiguredHostDoesNotPulse(t *testing.T) {
 	h.run(5 * time.Second)
 
 	h.proc.setRes(0, 0)
-	if n := h.run(60 * time.Second); n != 0 {
+	if n := h.run(LongAbsent - 5*time.Second); n != 0 {
 		t.Fatalf("got %d pulse(s) while the host stayed configured, want 0", n)
+	}
+}
+
+// A long absence with the host still configured is a stuck link: a few
+// pulses, then the watchdog leaves a sleeping display alone.
+func TestLongAbsenceWithConfiguredHostPulsesAFewTimes(t *testing.T) {
+	h := newHarness(t, DefaultConfig())
+	h.m.HostState = func() string { return HostConfigured }
+	h.proc.setRes(1920, 1080)
+	h.run(5 * time.Second)
+
+	h.proc.setRes(0, 0)
+	if n := h.run(LongAbsent + 2*time.Second); n != 1 {
+		t.Fatalf("got %d pulse(s) just after %s absent, want 1", n, LongAbsent)
+	}
+	if n := h.run(10 * time.Minute); n != LongAbsentPulses-1 {
+		t.Fatalf("got %d more pulse(s) over 10 min, want %d", n, LongAbsentPulses-1)
+	}
+	// the picture returns: the next long absence gets its pulses again
+	h.proc.setRes(1920, 1080)
+	h.run(5 * time.Second)
+	h.proc.setRes(0, 0)
+	if n := h.run(LongAbsent + 2*time.Second); n != 1 {
+		t.Fatalf("new episode: got %d pulse(s), want 1", n)
 	}
 }
 

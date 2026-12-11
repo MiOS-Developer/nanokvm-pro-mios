@@ -69,9 +69,17 @@ func (s *Service) MountImage(c *gin.Context) {
 	// unmount
 	if req.File == "" {
 		if err := os.WriteFile(mountDevice, []byte("\n"), 0o666); err != nil {
-			log.Errorf("unmount file failed: %s", err)
-			rsp.ErrRsp(c, -3, "unmount image failed")
-			return
+			// MiOS: the host holds a medium lock (a CD-ROM always does):
+			// the gadget answers EBUSY until the medium is ejected. Eject it
+			// from the KVM side (forced_eject, no gadget teardown) and retry.
+			eject := filepath.Join(filepath.Dir(mountDevice), "forced_eject")
+			if ferr := os.WriteFile(eject, []byte("1"), 0o666); ferr != nil {
+				log.Errorf("unmount file failed: %s; forced eject failed: %s", err, ferr)
+				rsp.ErrRsp(c, -3, "unmount image failed")
+				return
+			}
+			log.Warnf("unmount: %s; the host held the medium, forced eject done", err)
+			_ = os.WriteFile(mountDevice, []byte("\n"), 0o666)
 		}
 		if err := restartUSB(0); err != nil {
 			rsp.ErrRsp(c, -3, "unmount image failed")

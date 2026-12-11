@@ -203,6 +203,7 @@ type Monitor struct {
 	// rebooted). hostGateLogged avoids repeating the skip message.
 	hostLeft       bool
 	hostGateLogged bool
+	absentSince    time.Time // start of the current absent stretch with a configured host
 
 	class     Classification
 	width     int
@@ -459,12 +460,22 @@ func (m *Monitor) evaluateLocked(now time.Time, hostState string) bool {
 		}
 		if hostState == HostConfigured && !m.hostLeft {
 			// The host's USB never left "configured": a running OS turned
-			// its output off or is re-setting the mode. Leave it alone.
-			if !m.hostGateLogged {
-				m.hostGateLogged = true
-				log.Infof("hdmi recovery: signal absent but the host's USB stays configured (running OS blanked its output); not pulsing")
+			// its output off or is re-setting the mode. Leave it alone,
+			// unless the absence lasts LongAbsent (a stuck link).
+			if m.absentSince.IsZero() {
+				m.absentSince = now
 			}
-			return false
+			long := now.Sub(m.absentSince) >= LongAbsent && m.episodePulses < LongAbsentPulses
+			if !long {
+				if !m.hostGateLogged {
+					m.hostGateLogged = true
+					log.Infof("hdmi recovery: signal absent but the host's USB stays configured (running OS blanked its output); not pulsing")
+				}
+				return false
+			}
+			if m.badSince.IsZero() || m.badSince.After(m.absentSince) {
+				m.badSince = m.absentSince
+			}
 		}
 	case Settling:
 		// A plausible mode that is holding (e.g. the new mode after a normal
@@ -533,6 +544,7 @@ func (m *Monitor) resetEpisodeLocked() {
 	m.flapping = false
 	m.hostLeft = false
 	m.hostGateLogged = false
+	m.absentSince = time.Time{}
 }
 
 // pulse power-cycles the HDMI receiver: hdmi_power 0 -> pulse_ms -> 1.
@@ -584,6 +596,16 @@ func (m *Monitor) readSample() sample {
 
 	return s
 }
+
+// A running host (USB configured) whose signal stays absent this long is not
+// blanking for a moment: the link is stuck (seen on b550: 6.5 min dark with
+// its output enabled and DPMS on). It gets LongAbsentPulses pulses per
+// episode, so a host that really sleeps its display sees at most that many
+// re-plugs before the watchdog leaves it alone until the picture returns.
+const (
+	LongAbsent       = 60 * time.Second
+	LongAbsentPulses = 2
+)
 
 // HostConfigured is the UDC state of a host that has enumerated the KVM.
 const HostConfigured = "configured"
