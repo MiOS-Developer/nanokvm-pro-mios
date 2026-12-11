@@ -27,7 +27,7 @@ func CheckToken() gin.HandlerFunc {
 			return
 		}
 
-		if c.ClientIP() == "127.0.0.1" || c.ClientIP() == "::1" || strings.HasPrefix(c.ClientIP(), "127.") {
+		if IsLocalRequest(c) {
 			c.Next()
 			return
 		}
