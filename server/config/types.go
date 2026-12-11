@@ -11,6 +11,7 @@ type Config struct {
 	Turn           Turn           `yaml:"turn"`
 	HdmiRecovery   HdmiRecovery   `yaml:"hdmi_recovery" mapstructure:"hdmi_recovery"`
 	FirmwareAssist FirmwareAssist `yaml:"firmware_assist" mapstructure:"firmware_assist"`
+	MiosAi         MiosAi         `yaml:"mios_ai" mapstructure:"mios_ai"`
 	Hardware       Hardware       `yaml:"-"`
 }
 

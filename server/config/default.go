@@ -28,6 +28,7 @@ var defaultConfig = &Config{
 	Authentication: "enable",
 	HdmiRecovery:   defaultHdmiRecovery,
 	FirmwareAssist: defaultFirmwareAssist,
+	MiosAi:         defaultMiosAi,
 }
 
 func checkDefaultValue() {
@@ -50,6 +51,7 @@ func checkDefaultValue() {
 
 	checkHdmiRecoveryDefault()
 	checkFirmwareAssistDefault()
+	checkMiosAiDefault()
 
 	instance.Hardware = getHardware()
 }

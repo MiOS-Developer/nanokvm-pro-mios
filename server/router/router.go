@@ -36,6 +36,7 @@ func server(r *gin.Engine) {
 	routers := []func(c *gin.Engine){
 		authRouter,
 		aiRouter,
+		miosRouter,
 		applicationRouter,
 		vmRouter,
 		streamRouter,
