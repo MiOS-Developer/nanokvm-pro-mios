@@ -103,6 +103,15 @@ export type MiosTheme = {
     previewIntervalMs: number;
   };
   web: { raisedTintPct: number };
+  // [nanokvm.ai_mode.agent_glow]: the gradient ring round the KVM frame while the agent holds input
+  glow: {
+    enabled: boolean;
+    colors: string[];
+    widthPx: number;
+    periodMs: number;
+    bloomPx: number;
+    pausedAlphaPct: number;
+  };
   title: string;
   // 'ssot' when GET /api/mios/theme answered with a render, 'defaults' when it did not
   source: 'ssot' | 'defaults';
@@ -133,6 +142,15 @@ export const MIOS_SSOT_DEFAULTS: MiosTheme = {
     info: '#1A407F', // [colors].info
     muted: '#948E8E', // [colors].muted
     subtle: '#B7C9D7' // [colors].subtle
+  },
+  glow: {
+    enabled: true, // [nanokvm.ai_mode.agent_glow].enabled
+    // palette ["cursor", "ansi_12_bright_blue", "accent"] resolved in [colors]
+    colors: ['#F35C15', '#3D6BA8', '#1A407F'],
+    widthPx: 4, // [desktop.dock.capture.border_glow].width_px
+    periodMs: 2400, // [desktop.dock.capture.border_glow].period_ms
+    bloomPx: 12, // bloom_px 0 = 3 x width_px
+    pausedAlphaPct: 45 // [nanokvm.ai_mode.agent_glow].paused_alpha_pct
   },
   design: {
     barPx: 28, // [theme.shell].top_height_px
@@ -376,6 +394,7 @@ export function resolveMiosTheme(raw: unknown): MiosTheme {
   const m = obj(ui.motion);
   const pl = obj(ui.portal_layout);
   const web = obj(ui.web);
+  const gl = obj(ui.agent_glow);
 
   const fillPct = num(g, 'fill_opacity_pct', 'ui.glass.fill_opacity_pct', D.glass.fillPct, 0);
   const blurStrength = num(pg, 'blur_strength', 'ui.panel_glass.blur_strength', D.panelGlass.blurStrength, 0);
@@ -482,6 +501,26 @@ export function resolveMiosTheme(raw: unknown): MiosTheme {
     web: {
       raisedTintPct: optNum(web, 'raised_tint_pct', D.web.raisedTintPct, 0)
     },
+    glow: (() => {
+      // RENDER-GAP: a render from before agent_glow existed draws the ring from this theme's own palette
+      const cs = Array.isArray(gl.colors) ? gl.colors.map(colourOf) : [];
+      const palette = cs.length >= 2 && cs.every((x) => x !== undefined) ? (cs as string[]) : undefined;
+      const width = optNum(gl, 'width_px', D.glow.widthPx, 0.5);
+      return {
+        enabled: gl.enabled !== false,
+        colors:
+          palette ??
+          [
+            colourOf(theme.cursor) ?? D.colors.cursor,
+            colourOf(theme.accent_bright) ?? D.colors.accentBright,
+            colourOf(theme.accent) ?? D.colors.accent
+          ],
+        widthPx: width,
+        periodMs: optNum(gl, 'period_ms', D.glow.periodMs, 100),
+        bloomPx: optNum(gl, 'bloom_px', 3 * width, 0),
+        pausedAlphaPct: Math.min(100, optNum(gl, 'paused_alpha_pct', D.glow.pausedAlphaPct, 0))
+      };
+    })(),
     title: typeof site.title === 'string' && site.title.trim() ? site.title.trim() : D.title,
     source: 'ssot',
     missing
@@ -638,7 +677,17 @@ export function miosCssVars(t: MiosTheme): Record<string, string> {
     '--mios-shadow-spread': px(pg.shadowSpreadPx),
     '--mios-shadow-blur': px(pg.shadowBlurPx),
     '--mios-edge-slice': String(round(pg.roundingPx)),
-    '--mios-edge-light': `url("${edgeLightSvg(pg)}")`
+    '--mios-edge-light': `url("${edgeLightSvg(pg)}")`,
+
+    // [nanokvm.ai_mode.agent_glow]: the ring cycles the palette round the frame once per period
+    // the stops alone: the stage builds the conic-gradient where its angle animates (a var() inside a custom
+    // property resolves where it is declared, so a gradient declared here would never turn)
+    '--mios-glow-stops': [...t.glow.colors, t.glow.colors[0]].join(', '),
+    '--mios-glow-width': px(t.glow.widthPx),
+    '--mios-glow-bloom': px(t.glow.bloomPx),
+    '--mios-glow-ms': ms(t.glow.periodMs),
+    '--mios-glow-on': t.glow.enabled ? '1' : '0',
+    '--mios-glow-paused': String(round(t.glow.pausedAlphaPct / 100))
   };
 }
 

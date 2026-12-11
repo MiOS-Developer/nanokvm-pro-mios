@@ -94,6 +94,12 @@
   --mios-shadow-blur: 20.16px;
   --mios-edge-slice: 28;
   --mios-edge-light: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2257%22%20height%3D%2257%22%3E%3CradialGradient%20id%3D%22ring%22%3E%3Cstop%20offset%3D%220.6491%22%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%220.6842%22%20stop-opacity%3D%220.0486%22%2F%3E%3Cstop%20offset%3D%220.7193%22%20stop-opacity%3D%220.1754%22%2F%3E%3Cstop%20offset%3D%220.7544%22%20stop-opacity%3D%220.352%22%2F%3E%3Cstop%20offset%3D%220.7895%22%20stop-opacity%3D%220.5499%22%2F%3E%3Cstop%20offset%3D%220.8246%22%20stop-opacity%3D%220.7407%22%2F%3E%3Cstop%20offset%3D%220.8596%22%20stop-opacity%3D%220.896%22%2F%3E%3Cstop%20offset%3D%220.8947%22%20stop-opacity%3D%220.9873%22%2F%3E%3Cstop%20offset%3D%220.9298%22%20stop-opacity%3D%220.896%22%2F%3E%3Cstop%20offset%3D%220.9649%22%20stop-opacity%3D%220.352%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3Cmask%20id%3D%22edge%22%20mask-type%3D%22alpha%22%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23ring)%22%2F%3E%3C%2Fmask%3E%3Cg%20mask%3D%22url(%23edge)%22%3E%3ClinearGradient%20id%3D%22shade%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%221%22%20%20stop-opacity%3D%220.24%22%2F%3E%3C%2FlinearGradient%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23shade)%22%2F%3E%3ClinearGradient%20id%3D%22light%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23E7DFD3%22%20stop-opacity%3D%220.24%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23E7DFD3%22%20stop-opacity%3D%220%22%2F%3E%3C%2FlinearGradient%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23light)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --mios-glow-stops: #F35C15, #3D6BA8, #1A407F, #F35C15;
+  --mios-glow-width: 4px;
+  --mios-glow-bloom: 12px;
+  --mios-glow-ms: 2400ms;
+  --mios-glow-on: 1;
+  --mios-glow-paused: 0.45;
 }
 /* @mios-ssot-defaults end */
 
@@ -287,6 +293,69 @@
   min-width: 0;
   min-height: 0;
   background: #000;
+}
+
+/* the agent glow ([nanokvm.ai_mode.agent_glow]): while AI Mode holds the KVM's keyboard and mouse, a gradient
+   ring of the theme palette cycles round the frame once per period_ms; a soft copy under it blooms bloom_px.
+   Dimmed and still while the agent waits on the operator; gone the moment input is handed back. */
+@property --mios-glow-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.mios-agent-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity var(--mios-fade-out-ms) var(--mios-fade-out-ease);
+}
+.mios-agent-glow[data-state='agent'] {
+  opacity: var(--mios-glow-on);
+  transition: opacity var(--mios-fade-in-ms) var(--mios-fade-in-ease);
+}
+.mios-agent-glow[data-state='paused'] {
+  opacity: calc(var(--mios-glow-on) * var(--mios-glow-paused));
+}
+.mios-agent-glow > i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.mios-agent-glow > i::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: var(--mios-glow-width);
+  background: conic-gradient(from var(--mios-glow-angle), var(--mios-glow-stops));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  animation: mios-glow-turn var(--mios-glow-ms) linear infinite;
+  animation-play-state: paused;
+}
+.mios-agent-glow > i.mios-glow-bloom {
+  filter: blur(var(--mios-glow-bloom));
+}
+.mios-agent-glow[data-state='agent'] > i::before {
+  animation-play-state: running;
+}
+@keyframes mios-glow-turn {
+  to {
+    --mios-glow-angle: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mios-agent-glow > i::before {
+    animation: none;
+  }
 }
 
 .mios-shell[data-mode='unpinned'] > .mios-stage {

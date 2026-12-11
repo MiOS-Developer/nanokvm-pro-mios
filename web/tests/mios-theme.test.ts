@@ -210,3 +210,29 @@ test('a failed theme fetch (HTML error page, 5xx text, gateway JSON) gives exact
   // the defaults are the SSOT values themselves, not placeholders: the real render resolves to them
   assert.deepEqual(miosCssVars(resolveMiosTheme(render)), defaults);
 });
+
+test('the agent glow: rendered palette and timing, else the theme palette and the dock-glow defaults', () => {
+  const site = clone(render);
+  site.ui.agent_glow = { enabled: true, colors: ['#00FF00', '#0000FF'], width_px: 6, period_ms: 900, bloom_px: 0, paused_alpha_pct: 30 };
+  const t = resolveMiosTheme(site);
+  assert.deepEqual(t.glow.colors, ['#00FF00', '#0000FF']);
+  const v = miosCssVars(t);
+  assert.equal(v['--mios-glow-stops'], '#00FF00, #0000FF, #00FF00'); // the ring closes on its first stop
+  assert.equal(v['--mios-glow-width'], '6px');
+  assert.equal(v['--mios-glow-ms'], '900ms');
+  assert.equal(v['--mios-glow-bloom'], '0px');
+  assert.equal(v['--mios-glow-paused'], '0.3');
+  // a render from before agent_glow: the ring is this theme's own palette, recoloured with it
+  const old = clone(render);
+  delete old.ui.agent_glow;
+  old.theme.cursor = '#123456';
+  const o = resolveMiosTheme(old);
+  assert.equal(o.glow.colors[0], '#123456');
+  assert.equal(o.glow.periodMs, MIOS_SSOT_DEFAULTS.glow.periodMs);
+  assert.ok(!o.missing.some((k) => k.includes('glow')), 'an older render is not reported missing');
+  // off, and a bad palette falls back rather than drawing nothing
+  site.ui.agent_glow = { enabled: false, colors: ['red', 'url(x)'] };
+  const off = resolveMiosTheme(site);
+  assert.equal(miosCssVars(off)['--mios-glow-on'], '0');
+  assert.equal(off.glow.colors.length, 3);
+});

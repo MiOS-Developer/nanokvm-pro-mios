@@ -133,6 +133,10 @@ export const MiosShell = () => {
 
       <div className="mios-stage">
         <Screen />
+        <div className="mios-agent-glow" data-state={ai.ai.owner === 'agent' ? (busy ?? 'agent') : 'off'} aria-hidden>
+          <i className="mios-glow-bloom" />
+          <i />
+        </div>
         {MockDesktop && (
           <Suspense fallback={null}>
             <MockDesktop />
