@@ -188,6 +188,11 @@ type SetLedStripReq struct {
 
 type GetEdidRsp struct {
 	Edid string `json:"edid"`
+	// LoopoutOn reports whether HDMI loop-out (passthrough) is enabled. With
+	// it on, the HDMI splitter in front of the receiver may merge the
+	// downstream monitor's EDID into what the host sees.
+	LoopoutOn bool   `json:"loopoutOn"`
+	Note      string `json:"note,omitempty"`
 }
 
 type SwitchEdidReq struct {
