@@ -10,7 +10,9 @@ import {
   aiAuthHeaders,
   aiSessionRefusal,
   aiUrl,
+  agentCommandTask,
   composerAction,
+  parseSlash,
   createMiosSocket,
   decodeSio,
   initialAiState,
@@ -471,4 +473,39 @@ test('a question typed while an answer streams is queued, not dropped', () => {
   assert.equal(composerAction(s, 'ask', 'next one', true), 'ask');
   assert.equal(composerAction(s, 'ask', '', true), 'none');
   assert.equal(composerAction(s, 'operate', 'do it', true), 'none');
+});
+
+test('/commands: access, effort, the waiting call, and MiOS commands for the agent', () => {
+  assert.deepEqual(parseSlash('/full'), { kind: 'access', access: 'full' });
+  assert.deepEqual(parseSlash('/access ask'), { kind: 'access', access: 'ask' });
+  assert.equal(parseSlash('/access root')?.kind, 'bad');
+  assert.deepEqual(parseSlash('/effort HIGH'), { kind: 'effort', effort: 'high' });
+  assert.equal(parseSlash('/effort huge')?.kind, 'bad');
+  assert.deepEqual(parseSlash('/run'), { kind: 'run' });
+  assert.deepEqual(parseSlash('/always'), { kind: 'always' });
+  assert.deepEqual(parseSlash('/deny list first'), { kind: 'deny', text: 'list first' });
+  assert.deepEqual(parseSlash('/goal ship it'), { kind: 'agent', command: '/goal ship it' });
+  assert.equal(parseSlash('hello'), null);
+  assert.equal(parseSlash('//not a command'), null);
+  assert.match(agentCommandTask('/loop 5m check'), /\/loop 5m check/);
+});
+
+test('a waiting tool call: confirm is shown, Resume can answer with nothing typed, tool uses are kept', () => {
+  let s = reduceAi(initialAiState, { type: 'run-start' });
+  s = reduceAi(s, {
+    type: 'task_update',
+    data: {
+      status: 'waiting_for_user',
+      notify_input: 'Allow?',
+      confirm: 'mios.run_bash {"cmd": "ls"}',
+      thinking: 'Listing first.',
+      tool_uses: [{ name: 'mios.run_bash', args: '{"cmd": "ls"}', state: 'waiting', result: 'waiting' }, { bad: 1 }]
+    }
+  });
+  assert.equal(s.confirm, 'mios.run_bash {"cmd": "ls"}');
+  assert.equal(composerAction(s, 'operate', '', false), 'answer');
+  const run = s.items[s.items.length - 1];
+  assert.ok(run.kind === 'run' && run.thinking === 'Listing first.' && run.tools?.length === 1 && run.tools[0].state === 'waiting');
+  s = reduceAi(s, { type: 'resumed', text: '' });
+  assert.equal(s.confirm, null);
 });

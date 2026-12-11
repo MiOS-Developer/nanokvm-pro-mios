@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 
 import { miosAiModeAtom, miosAiScreenAtom } from '@/jotai/layout.ts';
 
-import { AiItem, AiStep, composerAction } from '@/lib/mios-ai.ts';
+import { agentCommandTask, AI_ACCESS, AI_EFFORT, AiAccess, AiEffort, AiItem, AiStep, composerAction, parseSlash, SLASH_HELP } from '@/lib/mios-ai.ts';
 
 import { miosAi, useMiosAi } from './ai-client.ts';
 
@@ -59,6 +59,39 @@ const Item = ({ item, onOperate }: { item: AiItem; onOperate: (task: string) => 
             {item.steps.length > 0 && t('mios.ai.steps', { count: item.steps.length })}
           </span>
         </div>
+        {item.thinking && (
+          <details className="mios-ai-think" open={!item.finished}>
+            <summary>
+              <span className="mios-ind ok" aria-hidden="true" />
+              <span>{t('mios.ai.thinking')}</span>
+            </summary>
+            <div className="mios-ai-trace">
+              <div className="mios-ai-thought">{item.thinking}</div>
+            </div>
+          </details>
+        )}
+        {item.tools && item.tools.length > 0 && (
+          <details className="mios-ai-think" open={!item.finished}>
+            <summary>
+              <span className="mios-ind ok" aria-hidden="true" />
+              <span>{t('mios.ai.toolsUsed', { count: item.tools.length })}</span>
+            </summary>
+            <ol className="mios-ai-steps">
+              {item.tools.map((u, i) => (
+                <li key={i} className="mios-ai-step">
+                  <span className={clsx('mios-ind', u.state === 'ok' ? 'ok' : u.state === 'waiting' ? 'run' : 'warn')} aria-hidden="true" />
+                  <details className="mios-ai-tool">
+                    <summary>
+                      <code>{u.name}</code> {u.args && <span className="mios-ai-tool-args">{u.args}</span>} ·{' '}
+                      {t(`mios.ai.toolState.${u.state}`)}
+                    </summary>
+                    {u.result && <pre className="mios-ai-tool-result">{u.result}</pre>}
+                  </details>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
         {item.thoughts.length > 0 && (
           <ul className="mios-ai-thoughts">
             {item.thoughts.map((x, i) => (
@@ -250,6 +283,11 @@ export const AiPanel = () => {
   const state = ai.ai;
   const action = composerAction(state, mode, text, ai.asking);
 
+  // the tool-access mode and effort (Ask / Smart / Full)
+  useEffect(() => {
+    if (ai.conn === 'online' && !ai.access) void miosAi.loadAccess();
+  }, [ai.conn, ai.access]);
+
   // keep the newest message in view
   useEffect(() => {
     const el = listRef.current;
@@ -260,8 +298,53 @@ export const AiPanel = () => {
     return <AiOffline conn={ai.conn} reason={ai.reason} />;
   }
 
+  function slash(value: string): boolean {
+    const c = parseSlash(value);
+    if (!c) return false;
+    setText('');
+    switch (c.kind) {
+      case 'access':
+        void miosAi.setAccess({ access: c.access });
+        break;
+      case 'effort':
+        void miosAi.setAccess({ effort: c.effort });
+        break;
+      case 'run':
+        if (state.confirm) void miosAi.resume('yes');
+        else miosAi.note('Nothing is waiting to run.', 'warn');
+        break;
+      case 'always':
+        if (state.confirm) void miosAi.resume('always');
+        else miosAi.note('Nothing is waiting to run.', 'warn');
+        break;
+      case 'deny':
+        if (state.confirm) void miosAi.resume(c.text ? `no, ${c.text}` : 'no');
+        else miosAi.note('Nothing is waiting to run.', 'warn');
+        break;
+      case 'pause':
+        if (state.running) void miosAi.pause();
+        break;
+      case 'tools':
+        if (state.running) miosAi.note('Wait for the task to finish, or pause it, then ask for tools.', 'warn');
+        else void miosAi.run(`List the MiOS tools${c.word ? ` about "${c.word}"` : ''} (tools ${c.word}), then report them. Change nothing.`);
+        break;
+      case 'help':
+        miosAi.note(SLASH_HELP);
+        break;
+      case 'agent':
+        if (state.running) void miosAi.resume(c.command);
+        else void miosAi.run(agentCommandTask(c.command));
+        break;
+      case 'bad':
+        miosAi.note(c.message, 'warn');
+        break;
+    }
+    return true;
+  }
+
   function primary() {
     const value = text.trim();
+    if (slash(value)) return;
     switch (action) {
       case 'start':
         setText('');
@@ -341,6 +424,36 @@ export const AiPanel = () => {
             </label>
           )}
         </div>
+        {ai.access && (
+          <div className="mios-ai-row">
+            <div className="mios-seg" role="radiogroup" aria-label={t('mios.ai.access')} title={t('mios.ai.accessHint')}>
+              {AI_ACCESS.map((a: AiAccess) => (
+                <button
+                  key={a}
+                  type="button"
+                  role="radio"
+                  aria-checked={ai.access?.access === a}
+                  onClick={() => void miosAi.setAccess({ access: a })}
+                >
+                  {t(`mios.ai.accessMode.${a}`)}
+                </button>
+              ))}
+            </div>
+            <select
+              className="mios-select"
+              aria-label={t('mios.ai.effort')}
+              title={t('mios.ai.effortHint', { rounds: ai.access.maxRounds })}
+              value={ai.access.effort}
+              onChange={(e) => void miosAi.setAccess({ effort: e.target.value as AiEffort })}
+            >
+              {AI_EFFORT.map((e: AiEffort) => (
+                <option key={e} value={e}>
+                  {t(`mios.ai.effortLevel.${e}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="mios-ai-row">
           <span className="mios-ai-phase" data-phase={state.phase} role="status">
             {phaseText}
@@ -398,8 +511,21 @@ export const AiPanel = () => {
               void miosAi.resume(v);
             }}
           >
-            <PlayIcon size={12} /> {t('mios.ai.resume')}
+            <PlayIcon size={12} /> {state.confirm && !text.trim() ? t('mios.ai.runOnce') : t('mios.ai.resume')}
           </button>
+          {state.confirm && (
+            <button
+              type="button"
+              className="mios-ctl mios-ctl-outline"
+              title={t('mios.ai.alwaysHint')}
+              onClick={() => {
+                setText('');
+                void miosAi.resume('always');
+              }}
+            >
+              {t('mios.ai.always')}
+            </button>
+          )}
           {confirmReset ? (
             <button
               type="button"

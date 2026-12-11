@@ -5,6 +5,10 @@ import {
   aiSessionRefusal,
   aiUrl,
   AI_BASE,
+  AiAccess,
+  AiEffort,
+  AI_ACCESS,
+  AI_EFFORT,
   AiEvent,
   AiOwner,
   AiSession,
@@ -43,6 +47,8 @@ export type AiSnapshot = {
   asking: boolean;
   // questions typed while an answer is still streaming; asked in order
   queued: { text: string; withScreen: boolean }[];
+  // tool-access mode and effort (GET/POST /mios/access); null until loaded
+  access: { access: AiAccess; effort: AiEffort; maxRounds: number } | null;
   ai: AiState;
   term: TermState;
 };
@@ -57,6 +63,7 @@ let snap: AiSnapshot = {
   endpoint: 'unknown',
   asking: false,
   queued: [],
+  access: null,
   ai: initialAiState,
   term: { state: 'off', reason: '' }
 };
@@ -117,6 +124,14 @@ async function request(path: string, init: Parameters<typeof fetch>[1] = {}, ret
     throw new AiHttpError(res.status, 'AI Mode offline');
   }
   return res;
+}
+
+function setAccessSnap(r: Record<string, unknown>) {
+  const access = r.access as AiAccess;
+  const effort = r.effort as AiEffort;
+  if (AI_ACCESS.includes(access) && AI_EFFORT.includes(effort)) {
+    set({ access: { access, effort, maxRounds: Number(r.max_rounds) || 0 } });
+  }
 }
 
 async function json(path: string, body?: unknown): Promise<Record<string, unknown>> {
@@ -348,6 +363,25 @@ export const miosAi = {
     } catch (e) {
       fail('Pause failed', e);
     }
+  },
+  async loadAccess() {
+    try {
+      setAccessSnap(await json('/mios/access'));
+    } catch {
+      /* older AI Mode: no access modes */
+    }
+  },
+  async setAccess(change: { access?: AiAccess; effort?: AiEffort }) {
+    try {
+      setAccessSnap(await json('/mios/access', { ...(snap.access ?? {}), ...change }));
+      const a = snap.access;
+      if (a) dispatch({ type: 'note', text: `Access: ${a.access} · effort: ${a.effort} (up to ${a.maxRounds} rounds)`, tone: 'info' });
+    } catch (e) {
+      fail('Access change failed', e);
+    }
+  },
+  note(text: string, tone: 'info' | 'warn' | 'error' = 'info') {
+    dispatch({ type: 'note', text, tone });
   },
   async resume(text: string) {
     try {

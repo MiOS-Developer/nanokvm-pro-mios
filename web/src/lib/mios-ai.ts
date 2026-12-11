@@ -368,6 +368,8 @@ export type AiPhase = 'idle' | 'agent' | 'paused' | 'disconnected';
 export type AiRunStatus = 'working' | 'observing' | 'awaiting_operator' | 'paused' | 'done' | 'failed';
 export type AiStepState = 'run' | 'ok' | 'warn';
 export type AiStep = { label: string; state: AiStepState; detail?: string };
+// an MCP tool the agent used (Operate): name, arguments, outcome and result text
+export type AiToolUse = { name: string; args: string; state: 'ok' | 'waiting' | 'refused' | 'failed'; result: string };
 
 export type AiItem =
   | { id: number; kind: 'user'; text: string }
@@ -378,6 +380,9 @@ export type AiItem =
       status: AiRunStatus;
       steps: AiStep[];
       thoughts: string[];
+      // the model's own reasoning (newest round) and the tools it used
+      thinking?: string;
+      tools?: AiToolUse[];
       question: string | null;
       answer: string;
       finished: boolean;
@@ -403,6 +408,8 @@ export type AiState = {
   waiting: boolean;
   round: number | null;
   maxRounds: number | null;
+  // the tool call waiting for the operator (Resume runs it once), or null
+  confirm: string | null;
   log: string[];
   nextId: number;
 };
@@ -415,6 +422,7 @@ export const initialAiState: AiState = {
   waiting: false,
   round: null,
   maxRounds: null,
+  confirm: null,
   log: [],
   nextId: 1
 };
@@ -517,7 +525,8 @@ function applyTaskUpdate(state: AiState, raw: unknown): AiState {
     phase: outcome ? 'idle' : waiting ? 'paused' : status === 'running' ? 'agent' : next.phase,
     owner: status === 'waiting_for_user' || outcome ? 'human' : next.owner,
     waiting,
-    running: outcome ? false : next.running
+    running: outcome ? false : next.running,
+    confirm: status === 'waiting_for_user' && typeof data.confirm === 'string' && data.confirm ? cleanText(data.confirm, LIMIT_LINE) : null
   };
 
   let at = lastRunIndex(next.items);
@@ -584,15 +593,34 @@ function applyTaskUpdate(state: AiState, raw: unknown): AiState {
     answer = cleanText(why, LIMIT_LINE);
   }
 
+  const thinking = typeof data.thinking === 'string' && data.thinking.trim() ? cleanText(data.thinking, LIMIT_TEXT) : run.thinking;
+  const used = Array.isArray(data.tool_uses) ? data.tool_uses.map(toolUse).filter((u): u is AiToolUse => u !== null) : [];
+
   return replaceAt(next, at, {
     ...run,
     status: code,
+    thinking,
+    tools: used.length ? [...(run.tools ?? []), ...used].slice(-40) : run.tools,
     thoughts: thoughts.slice(-24),
     steps: (outcome ? closeSteps(steps, status === 'done' ? 'ok' : 'warn') : steps).slice(-40),
     question,
     answer,
     finished: outcome
   });
+}
+
+const TOOL_STATES = ['ok', 'waiting', 'refused', 'failed'];
+
+function toolUse(raw: unknown): AiToolUse | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const u = raw as Record<string, unknown>;
+  if (typeof u.name !== 'string' || !u.name) return null;
+  return {
+    name: cleanText(u.name, 120),
+    args: typeof u.args === 'string' ? cleanText(u.args, LIMIT_LINE) : '',
+    state: TOOL_STATES.includes(u.state as string) ? (u.state as AiToolUse['state']) : 'ok',
+    result: typeof u.result === 'string' ? cleanText(u.result, LIMIT_TEXT) : ''
+  };
 }
 
 function applyActivity(state: AiState, raw: unknown): AiState {
@@ -762,7 +790,7 @@ export function reduceAi(state: AiState, event: AiEvent): AiState {
       return run && run.kind === 'run' ? replaceAt(next, at, { ...run, status: 'paused' }) : next;
     }
     case 'resumed': {
-      let next: AiState = { ...state, phase: 'agent', owner: 'agent', waiting: false };
+      let next: AiState = { ...state, phase: 'agent', owner: 'agent', waiting: false, confirm: null };
       const text = cleanText(event.text, LIMIT_TEXT).trim();
       if (text) next = push(next, { kind: 'user', text });
       const at = lastRunIndex(next.items);
@@ -836,9 +864,83 @@ export type AiAction = 'start' | 'pause' | 'answer' | 'ask' | 'none';
 export function composerAction(state: AiState, mode: 'operate' | 'ask', text: string, asking: boolean): AiAction {
   if (asking) return mode === 'ask' && !state.running && text.trim() ? 'ask' : 'none';
   if (state.running) {
-    if (state.waiting) return text.trim() ? 'answer' : 'none';
+    if (state.waiting) return text.trim() || state.confirm ? 'answer' : 'none';
     return 'pause';
   }
   if (!text.trim()) return 'none';
   return mode === 'ask' ? 'ask' : 'start';
+}
+
+// ---- MiOS access modes, effort and /commands ------------------------------
+export type AiAccess = 'ask' | 'smart' | 'full';
+export type AiEffort = 'low' | 'medium' | 'high' | 'max';
+export const AI_ACCESS: AiAccess[] = ['ask', 'smart', 'full'];
+export const AI_EFFORT: AiEffort[] = ['low', 'medium', 'high', 'max'];
+
+export type SlashCommand =
+  | { kind: 'access'; access: AiAccess }
+  | { kind: 'effort'; effort: AiEffort }
+  | { kind: 'run' }
+  | { kind: 'always' }
+  | { kind: 'deny'; text: string }
+  | { kind: 'pause' }
+  | { kind: 'tools'; word: string }
+  | { kind: 'help' }
+  | { kind: 'agent'; command: string }
+  | { kind: 'bad'; message: string };
+
+// Composer text that starts with "/" is a command. AI Mode's own commands
+// change access, effort and the waiting tool call; any other /command (a MiOS
+// goal, loop, task, skill ...) goes to the agent, which runs it with MiOS tools.
+export function parseSlash(text: string): SlashCommand | null {
+  const t = text.trim();
+  if (!t.startsWith('/') || t.startsWith('//')) return null;
+  const [head, ...rest] = t.slice(1).split(/\s+/);
+  const cmd = head.toLowerCase();
+  const arg = rest.join(' ').trim();
+  if (!cmd) return { kind: 'help' };
+  if ((AI_ACCESS as string[]).includes(cmd)) return { kind: 'access', access: cmd as AiAccess };
+  switch (cmd) {
+    case 'access': {
+      const a = arg.toLowerCase();
+      return (AI_ACCESS as string[]).includes(a)
+        ? { kind: 'access', access: a as AiAccess }
+        : { kind: 'bad', message: 'Use /access ask, /access smart or /access full.' };
+    }
+    case 'effort': {
+      const e = arg.toLowerCase();
+      return (AI_EFFORT as string[]).includes(e)
+        ? { kind: 'effort', effort: e as AiEffort }
+        : { kind: 'bad', message: 'Use /effort low, medium, high or max.' };
+    }
+    case 'run':
+    case 'yes':
+    case 'allow':
+      return { kind: 'run' };
+    case 'always':
+      return { kind: 'always' };
+    case 'deny':
+    case 'no':
+      return { kind: 'deny', text: arg };
+    case 'pause':
+    case 'stop':
+      return { kind: 'pause' };
+    case 'tools':
+      return { kind: 'tools', word: arg };
+    case 'help':
+    case '?':
+      return { kind: 'help' };
+    default:
+      return { kind: 'agent', command: t };
+  }
+}
+
+export const SLASH_HELP =
+  'Commands: /ask, /smart, /full (who approves tool calls) · /effort low|medium|high|max (how long a task may run) · ' +
+  '/run, /always, /deny [why] (the waiting tool call) · /pause · /tools [word] · ' +
+  'any other /command (a MiOS goal, loop, task or skill) is run by the agent with MiOS tools.';
+
+// The task an unknown /command becomes.
+export function agentCommandTask(command: string): string {
+  return `Run the MiOS command ${command} using the MiOS tools (tools mios ${command.slice(1).split(/\s+/)[0]} to find it), then report the result.`;
 }
