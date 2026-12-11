@@ -30,6 +30,8 @@ func getHdmiRecovery() *hdmirecovery.Monitor {
 			BackoffMaxS:         conf.BackoffMaxS,
 			MaxPulsesPerEpisode: conf.MaxPulsesPerEpisode,
 		}, hdmirecovery.DefaultProcDir, nil)
+		hdmiRecovery.PulseLock = &PulseLock
+		hdmiRecovery.AddObserver(getFirmwareAssist())
 	})
 
 	return hdmiRecovery

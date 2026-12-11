@@ -263,3 +263,31 @@ func TestNames(t *testing.T) {
 		t.Fatalf("Names() = %v", names)
 	}
 }
+
+func TestDecodeReadbackRoundTrip(t *testing.T) {
+	want, ok := Lookup(BIOS1080pDVI)
+	if !ok {
+		t.Fatal("preset missing")
+	}
+
+	got, err := DecodeReadback(want)
+	if err != nil || !bytes.Equal(got, want) {
+		t.Fatalf("binary: %v", err)
+	}
+
+	var hexText strings.Builder
+	for i, b := range want {
+		if i > 0 && i%16 == 0 {
+			hexText.WriteString("\n")
+		}
+		fmt.Fprintf(&hexText, "%02x ", b)
+	}
+	got, err = DecodeReadback([]byte(hexText.String()))
+	if err != nil || !bytes.Equal(got, want) {
+		t.Fatalf("hex text: %v", err)
+	}
+
+	if _, err := DecodeReadback([]byte("not an edid")); err == nil {
+		t.Fatal("garbage decoded")
+	}
+}

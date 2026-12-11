@@ -147,6 +147,25 @@ type Status struct {
 	NextPulse           time.Time
 }
 
+// Observation is what the monitor reports to its observers after every
+// sample. Enabled false is sent once when the watchdog is disabled; no
+// further observations follow until it is enabled again.
+type Observation struct {
+	At             time.Time
+	Enabled        bool
+	Classification Classification
+	HadSignal      bool
+	Width          int
+	Height         int
+}
+
+// Observer is notified after every tick (outside the monitor's lock and after
+// any HPD pulse of that tick). Implementations must not call back into the
+// monitor's SetEnabled/Stop from ObserveHdmi.
+type Observer interface {
+	ObserveHdmi(Observation)
+}
+
 // sample is one reading of the driver state.
 type sample struct {
 	ok         bool // width and height were readable
@@ -185,9 +204,27 @@ type Monitor struct {
 	nextPulse     time.Time
 	capLogged     bool
 
+	observers []Observer
+
 	running bool
 	stop    chan struct{}
 	done    chan struct{}
+}
+
+// AddObserver registers o for every subsequent observation.
+func (m *Monitor) AddObserver(o Observer) {
+	if o == nil {
+		return
+	}
+	m.mu.Lock()
+	m.observers = append(m.observers, o)
+	m.mu.Unlock()
+}
+
+func (m *Monitor) notify(obs Observation, observers []Observer) {
+	for _, o := range observers {
+		o.ObserveHdmi(obs)
+	}
 }
 
 // New creates a monitor reading procDir ("" for DefaultProcDir). A nil clock
@@ -270,7 +307,13 @@ func (m *Monitor) SetEnabled(enabled bool) {
 		m.resetEpisodeLocked()
 		m.class = Unknown
 	}
+	observers := append([]Observer(nil), m.observers...)
+	at := m.clock.Now()
 	m.mu.Unlock()
+
+	if !enabled {
+		m.notify(Observation{At: at, Enabled: false, Classification: Unknown}, observers)
+	}
 
 	if changed {
 		log.Infof("hdmi recovery: enabled set to %t", enabled)
@@ -314,11 +357,22 @@ func (m *Monitor) Tick() {
 	}
 	m.class = m.classifyLocked(s, now)
 	pulse := m.evaluateLocked(now)
+	obs := Observation{
+		At:             now,
+		Enabled:        true,
+		Classification: m.class,
+		HadSignal:      m.hadSignal,
+		Width:          m.width,
+		Height:         m.height,
+	}
+	observers := append([]Observer(nil), m.observers...)
 	m.mu.Unlock()
 
 	if pulse {
 		m.pulse()
 	}
+
+	m.notify(obs, observers)
 }
 
 func (m *Monitor) classifyLocked(s sample, now time.Time) Classification {

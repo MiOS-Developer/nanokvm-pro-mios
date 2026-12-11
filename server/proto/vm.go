@@ -269,3 +269,29 @@ type GetHdmiRecoveryRsp struct {
 type SetHdmiRecoveryReq struct {
 	Enabled bool `form:"enabled" json:"enabled" validate:"omitempty"`
 }
+
+type FirmwareAssistLogEntry struct {
+	At     int64  `json:"at"` // unix milliseconds
+	Event  string `json:"event"`
+	Reason string `json:"reason"`
+	Ok     bool   `json:"ok"`
+	Error  string `json:"error,omitempty"`
+}
+
+type GetFirmwareAssistRsp struct {
+	Enabled        bool                     `json:"enabled"`
+	Active         bool                     `json:"active"`
+	RestorePending bool                     `json:"restorePending"`
+	SavedEdid      string                   `json:"savedEdid"`    // "" when not active
+	SavedLoopout   bool                     `json:"savedLoopout"` // false when not active
+	EngagedAt      int64                    `json:"engagedAt"`    // unix milliseconds, 0 when not active
+	NextRetryAt    int64                    `json:"nextRetryAt"`  // unix milliseconds, 0 unless a restore is pending
+	StableRestoreS int                      `json:"stableRestoreS"`
+	TriggerS       int                      `json:"triggerS"`
+	RearmS         int                      `json:"rearmS"`
+	Log            []FirmwareAssistLogEntry `json:"log"` // oldest first, at most 50
+}
+
+type SetFirmwareAssistReq struct {
+	Enabled bool `form:"enabled" json:"enabled" validate:"omitempty"`
+}

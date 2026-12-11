@@ -15,6 +15,7 @@ import (
 	"NanoKVM-Server/middleware"
 	"NanoKVM-Server/router"
 	"NanoKVM-Server/service/application"
+	"NanoKVM-Server/service/hid"
 	"NanoKVM-Server/service/vm"
 	"NanoKVM-Server/service/vm/jiggler"
 
@@ -41,7 +42,9 @@ func initialize() {
 	// run mouse jiggler
 	jiggler.GetJiggler().Run()
 
-	// run HDMI signal-recovery watchdog (when enabled in config)
+	// restore any EDID/loop-out left by the firmware capture assist, then
+	// run the HDMI signal-recovery watchdog (when enabled in config)
+	vm.StartFirmwareAssist()
 	vm.StartHdmiRecovery()
 
 	// waiting for exit signal
@@ -115,5 +118,7 @@ func runRedirect(httpPort string, httpsPort string) {
 
 func dispose() {
 	vm.StopHdmiRecovery()
+	vm.StopFirmwareAssist()
+	hid.StopFirmwareMacro()
 	common.GetKvmVision().Close()
 }

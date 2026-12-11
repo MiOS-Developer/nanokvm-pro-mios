@@ -369,3 +369,41 @@ func TestNormalizedDefaults(t *testing.T) {
 		t.Fatalf("Normalized() = %+v, want %+v", got, DefaultConfig())
 	}
 }
+
+type recordingObserver struct{ got []Observation }
+
+func (r *recordingObserver) ObserveHdmi(o Observation) { r.got = append(r.got, o) }
+
+func TestObserverSeesEveryTickAndDisable(t *testing.T) {
+	p := newFakeProc(t)
+	clock := &fakeClock{t: time.Unix(1000, 0)}
+	m := New(DefaultConfig(), p.dir, clock)
+	obs := &recordingObserver{}
+	m.AddObserver(obs)
+	m.AddObserver(nil)
+
+	p.setRes(1920, 1080)
+	m.Tick()
+	p.setRes(0, 0)
+	clock.Sleep(250 * time.Millisecond)
+	m.Tick()
+
+	if len(obs.got) != 2 {
+		t.Fatalf("got %d observations, want 2", len(obs.got))
+	}
+	if obs.got[0].Classification != Settling || !obs.got[0].Enabled || obs.got[0].Width != 1920 {
+		t.Fatalf("first observation %+v", obs.got[0])
+	}
+	if obs.got[1].Classification != Absent || !obs.got[1].HadSignal {
+		t.Fatalf("second observation %+v", obs.got[1])
+	}
+
+	m.SetEnabled(false)
+	if len(obs.got) != 3 || obs.got[2].Enabled {
+		t.Fatalf("disable must notify once with Enabled=false, got %+v", obs.got)
+	}
+	m.Tick()
+	if len(obs.got) != 3 {
+		t.Fatalf("a disabled monitor must not notify, got %d", len(obs.got))
+	}
+}

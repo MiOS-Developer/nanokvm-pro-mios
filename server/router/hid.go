@@ -21,6 +21,9 @@ func hidRouter(r *gin.Engine) {
 	api.GET("/hid/shortcut/leader-key", service.GetLeaderKey)  // set shortcut leader key
 	api.POST("/hid/shortcut/leader-key", service.SetLeaderKey) // set shortcut leader key
 
-	api.GET("/hid/mode", service.GetHidMode)  // get hid mode
-	api.POST("/hid/mode", service.SetHidMode) // set hid mode
+	api.GET("/hid/mode", service.GetHidMode)                       // get hid mode
+	api.GET("/hid/macro/firmware", service.GetFirmwareMacro)       // get BIOS key macro state
+	api.POST("/hid/macro/firmware", service.StartFirmwareMacro)    // start BIOS key macro (409 while one runs)
+	api.DELETE("/hid/macro/firmware", service.CancelFirmwareMacro) // cancel BIOS key macro
+	api.POST("/hid/mode", service.SetHidMode)                      // set hid mode
 }

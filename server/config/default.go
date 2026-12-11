@@ -27,6 +27,7 @@ var defaultConfig = &Config{
 	},
 	Authentication: "enable",
 	HdmiRecovery:   defaultHdmiRecovery,
+	FirmwareAssist: defaultFirmwareAssist,
 }
 
 func checkDefaultValue() {
@@ -48,6 +49,7 @@ func checkDefaultValue() {
 	}
 
 	checkHdmiRecoveryDefault()
+	checkFirmwareAssistDefault()
 
 	instance.Hardware = getHardware()
 }

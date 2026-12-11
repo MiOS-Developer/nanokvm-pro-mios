@@ -45,6 +45,12 @@ func VerifyReadback(written, readback []byte) error {
 	return nil
 }
 
+// DecodeReadback decodes what the driver's edid file returns (raw binary or
+// hex text) into EDID bytes.
+func DecodeReadback(data []byte) ([]byte, error) {
+	return decodeReadback(data)
+}
+
 func decodeReadback(data []byte) ([]byte, error) {
 	if len(data) >= len(Header) && bytes.Equal(data[:len(Header)], Header) {
 		return data, nil

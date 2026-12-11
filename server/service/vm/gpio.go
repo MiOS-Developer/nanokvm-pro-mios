@@ -11,6 +11,7 @@ import (
 
 	"NanoKVM-Server/config"
 	"NanoKVM-Server/proto"
+	"NanoKVM-Server/service/vm/atx"
 )
 
 func (s *Service) SetGpio(c *gin.Context) {
@@ -22,16 +23,9 @@ func (s *Service) SetGpio(c *gin.Context) {
 		return
 	}
 
-	device := ""
-	conf := config.GetInstance().Hardware
-
-	switch req.Type {
-	case "power":
-		device = conf.GPIOPower
-	case "reset":
-		device = conf.GPIOReset
-	default:
-		rsp.ErrRsp(c, -2, fmt.Sprintf("invalid power event: %s", req.Type))
+	device, err := atx.Device(req.Type)
+	if err != nil {
+		rsp.ErrRsp(c, -2, err.Error())
 		return
 	}
 
@@ -39,10 +33,10 @@ func (s *Service) SetGpio(c *gin.Context) {
 	if req.Duration > 0 {
 		duration = time.Duration(req.Duration) * time.Millisecond
 	} else {
-		duration = 800 * time.Millisecond
+		duration = atx.DefaultPress
 	}
 
-	if err := writeGpio(device, duration); err != nil {
+	if err := atx.Press(device, duration); err != nil {
 		rsp.ErrRsp(c, -3, fmt.Sprintf("operation failed: %s", err))
 		return
 	}
@@ -67,22 +61,6 @@ func (s *Service) GetGpio(c *gin.Context) {
 		HDD: false,
 	}
 	rsp.OkRspWithData(c, data)
-}
-
-func writeGpio(device string, duration time.Duration) error {
-	if err := os.WriteFile(device, []byte("1"), 0o666); err != nil {
-		log.Errorf("write gpio %s failed: %s", device, err)
-		return err
-	}
-
-	time.Sleep(duration)
-
-	if err := os.WriteFile(device, []byte("0"), 0o666); err != nil {
-		log.Errorf("write gpio %s failed: %s", device, err)
-		return err
-	}
-
-	return nil
 }
 
 func readGpio(device string) (bool, error) {

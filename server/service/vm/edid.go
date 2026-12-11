@@ -3,6 +3,7 @@ package vm
 import (
 	"NanoKVM-Server/proto"
 	edidpresets "NanoKVM-Server/service/vm/edid_presets"
+	hdmiassist "NanoKVM-Server/service/vm/hdmi_assist"
 	"NanoKVM-Server/utils"
 	"errors"
 	"fmt"
@@ -45,28 +46,12 @@ var EDIDMap = map[byte]string{
 
 func (s *Service) GetEdid(ctx *gin.Context) {
 	var resp proto.Response
-	content, err := os.ReadFile(LT6911EdidSnapshot)
+
+	edid, err := currentEdidName()
 	if err != nil {
+		log.Errorf("get edid failed: %s", err)
 		resp.ErrRsp(ctx, -1, "get edid failed")
 		return
-	}
-
-	if len(content) <= 12 {
-		log.Errorf("invalid EDID snapshot length: %d", len(content))
-		resp.ErrRsp(ctx, -1, "get edid failed")
-		return
-	}
-
-	edid := edidpresets.Identify(content)
-	if edid == "" {
-		var ok bool
-		edid, ok = EDIDMap[content[12]]
-		if !ok {
-			// custom EDID
-			if flag, err := os.ReadFile(CustomEdidFlag); err == nil {
-				edid = strings.TrimSpace(string(flag))
-			}
-		}
 	}
 
 	data := &proto.GetEdidRsp{
@@ -85,6 +70,33 @@ func (s *Service) GetEdid(ctx *gin.Context) {
 	resp.OkRspWithData(ctx, data)
 }
 
+// currentEdidName identifies the EDID the receiver presents: a code preset,
+// a vendor preset (by serial byte) or the custom file named in edid_flag.
+func currentEdidName() (string, error) {
+	content, err := os.ReadFile(LT6911EdidSnapshot)
+	if err != nil {
+		return "", err
+	}
+
+	if len(content) <= 12 {
+		return "", fmt.Errorf("invalid EDID snapshot length: %d", len(content))
+	}
+
+	edid := edidpresets.Identify(content)
+	if edid == "" {
+		var ok bool
+		edid, ok = EDIDMap[content[12]]
+		if !ok {
+			// custom EDID
+			if flag, err := os.ReadFile(CustomEdidFlag); err == nil {
+				edid = strings.TrimSpace(string(flag))
+			}
+		}
+	}
+
+	return edid, nil
+}
+
 func (s *Service) SwitchEdid(c *gin.Context) {
 	var req proto.SwitchEdidReq
 	var rsp proto.Response
@@ -99,34 +111,32 @@ func (s *Service) SwitchEdid(c *gin.Context) {
 		return
 	}
 
-	var data []byte
-	isCustom := false
-
-	if preset, ok := edidpresets.Lookup(req.Edid); ok {
-		data = preset
-	} else {
-		srcPath := filepath.Join(EdidDir, req.Edid+".bin")
-		if _, err := os.Stat(srcPath); os.IsNotExist(err) {
-			// custom EDID
-			srcPath = filepath.Join(CustomEdidDir, req.Edid)
-			if _, err := os.Stat(srcPath); os.IsNotExist(err) {
-				log.Debugf("unknown edid: %s", req.Edid)
-				rsp.ErrRsp(c, -3, "invalid EDID")
-				return
-			}
-			isCustom = true
-		}
-
-		content, err := os.ReadFile(srcPath)
-		if err != nil {
-			log.Errorf("failed to read EDID %s: %s", srcPath, err)
+	data, isCustom, err := loadEdidByName(req.Edid)
+	if err != nil {
+		if errors.Is(err, errUnknownEdid) {
+			log.Debugf("unknown edid: %s", req.Edid)
+			rsp.ErrRsp(c, -3, "invalid EDID")
+		} else {
+			log.Errorf("failed to read EDID %s: %s", req.Edid, err)
 			rsp.ErrRsp(c, -4, "failed to switch EDID")
-			return
 		}
-		data = content
+		return
 	}
 
-	if err := writeEdid(data); err != nil {
+	// Serialized with HDMI recovery pulses, the capture assist and the
+	// passthrough handlers (all writers of the LT6911 power/EDID files).
+	PulseLock.Lock()
+	err = writeEdid(data)
+	if err == nil && isCustom {
+		_ = os.WriteFile(CustomEdidFlag, []byte(req.Edid), 0644)
+	}
+	var snap hdmiassist.EdidSnapshot
+	if err == nil {
+		snap = userEdidSnapshot(req.Edid, data)
+	}
+	PulseLock.Unlock()
+
+	if err != nil {
 		log.Errorf("failed to switch EDID %s: %s", req.Edid, err)
 		var invalid *invalidEdidError
 		if errors.As(err, &invalid) {
@@ -137,9 +147,9 @@ func (s *Service) SwitchEdid(c *gin.Context) {
 		return
 	}
 
-	if isCustom {
-		_ = os.WriteFile(CustomEdidFlag, []byte(req.Edid), 0644)
-	}
+	// While the capture assist holds a saved EDID, its restore must put
+	// back this choice rather than the one saved before.
+	getFirmwareAssist().NoteUserEdid(snap)
 
 	rsp.OkRsp(c)
 	log.Debugf("switch edid %s", req.Edid)
@@ -246,6 +256,33 @@ func (s *Service) UploadEdid(c *gin.Context) {
 	}
 	rsp.OkRspWithData(c, resp)
 	log.Debugf("upload edid file: %s", name)
+}
+
+var errUnknownEdid = errors.New("unknown EDID")
+
+// loadEdidByName returns the bytes of a code preset, a vendor preset in
+// EdidDir or a custom EDID in CustomEdidDir. The name must already have
+// passed isSafeEdidName.
+func loadEdidByName(name string) (data []byte, isCustom bool, err error) {
+	if preset, ok := edidpresets.Lookup(name); ok {
+		return preset, false, nil
+	}
+
+	srcPath := filepath.Join(EdidDir, name+".bin")
+	if _, err := os.Stat(srcPath); os.IsNotExist(err) {
+		// custom EDID
+		srcPath = filepath.Join(CustomEdidDir, name)
+		if _, err := os.Stat(srcPath); os.IsNotExist(err) {
+			return nil, false, errUnknownEdid
+		}
+		isCustom = true
+	}
+
+	content, err := os.ReadFile(srcPath)
+	if err != nil {
+		return nil, false, err
+	}
+	return content, isCustom, nil
 }
 
 type invalidEdidError struct {

@@ -44,6 +44,8 @@ func vmRouter(r *gin.Engine) {
 	api.POST("/vm/hdmi/passthrough", service.SetHdmiPassthrough) // set HDMI passthrough status
 	api.GET("/vm/hdmi/recovery", service.GetHdmiRecovery)        // get HDMI signal-recovery watchdog state
 	api.POST("/vm/hdmi/recovery", service.SetHdmiRecovery)       // enable/disable HDMI signal-recovery watchdog
+	api.GET("/vm/hdmi/assist", service.GetFirmwareAssist)        // get HDMI firmware capture assist state
+	api.POST("/vm/hdmi/assist", service.SetFirmwareAssist)       // enable/disable HDMI firmware capture assist
 
 	api.GET("/vm/ssh", service.GetSSHState)         // get SSH state
 	api.POST("/vm/ssh/enable", service.EnableSSH)   // enable SSH
