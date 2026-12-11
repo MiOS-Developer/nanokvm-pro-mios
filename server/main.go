@@ -15,6 +15,7 @@ import (
 	"NanoKVM-Server/middleware"
 	"NanoKVM-Server/router"
 	"NanoKVM-Server/service/application"
+	"NanoKVM-Server/service/vm"
 	"NanoKVM-Server/service/vm/jiggler"
 
 	"github.com/gin-gonic/gin"
@@ -39,6 +40,9 @@ func initialize() {
 
 	// run mouse jiggler
 	jiggler.GetJiggler().Run()
+
+	// run HDMI signal-recovery watchdog (when enabled in config)
+	vm.StartHdmiRecovery()
 
 	// waiting for exit signal
 	sigChan := make(chan os.Signal, 1)
@@ -110,5 +114,6 @@ func runRedirect(httpPort string, httpsPort string) {
 }
 
 func dispose() {
+	vm.StopHdmiRecovery()
 	common.GetKvmVision().Close()
 }

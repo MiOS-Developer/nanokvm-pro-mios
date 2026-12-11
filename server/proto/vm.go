@@ -246,3 +246,21 @@ type SetMenuBarConfigReq struct {
 type GetMenuBarConfigRsp struct {
 	DisabledItems []string `json:"disabledItems"`
 }
+
+type GetHdmiRecoveryRsp struct {
+	Enabled             bool   `json:"enabled"`
+	Running             bool   `json:"running"`
+	Classification      string `json:"classification"` // unknown / stable / settling / unstable / absent
+	Width               int    `json:"width"`
+	Height              int    `json:"height"`
+	HadSignal           bool   `json:"hadSignal"`
+	EpisodePulses       int    `json:"episodePulses"`
+	MaxPulsesPerEpisode int    `json:"maxPulsesPerEpisode"`
+	TotalPulses         int    `json:"totalPulses"`
+	LastPulseAt         int64  `json:"lastPulseAt"` // unix milliseconds, 0 if never
+	NextPulseAt         int64  `json:"nextPulseAt"` // unix milliseconds, 0 if none scheduled
+}
+
+type SetHdmiRecoveryReq struct {
+	Enabled bool `form:"enabled" json:"enabled" validate:"omitempty"`
+}

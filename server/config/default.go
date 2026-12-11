@@ -26,6 +26,7 @@ var defaultConfig = &Config{
 		TurnCred: "",
 	},
 	Authentication: "enable",
+	HdmiRecovery:   defaultHdmiRecovery,
 }
 
 func checkDefaultValue() {
@@ -45,6 +46,8 @@ func checkDefaultValue() {
 	if instance.Authentication == "" {
 		instance.Authentication = "enable"
 	}
+
+	checkHdmiRecoveryDefault()
 
 	instance.Hardware = getHardware()
 }
