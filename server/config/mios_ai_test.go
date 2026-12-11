@@ -32,6 +32,9 @@ func TestMiosAiMissingBlockTakesDefaults(t *testing.T) {
 	if !got.Enabled {
 		t.Fatal("mios_ai must default to enabled")
 	}
+	if got.ProxyKeyPath != "/etc/mios/nanokvm-ai-proxy.key" {
+		t.Fatalf("proxy_key_path default %q", got.ProxyKeyPath)
+	}
 }
 
 func TestMiosAiExplicitDisable(t *testing.T) {
@@ -54,5 +57,12 @@ func TestMiosAiDefaultFileRoundTrip(t *testing.T) {
 	}
 	if got := loadMiosAi(t, string(data)); got != defaultMiosAi {
 		t.Fatalf("got %+v, want %+v", got, defaultMiosAi)
+	}
+}
+
+func TestMiosAiProxyKeyPathOverride(t *testing.T) {
+	got := loadMiosAi(t, "mios_ai:\n  proxy_key_path: /run/mios/k\n")
+	if got.ProxyKeyPath != "/run/mios/k" || got.Upstream != defaultMiosAi.Upstream {
+		t.Fatalf("got %+v", got)
 	}
 }

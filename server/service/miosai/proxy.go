@@ -3,11 +3,21 @@
 // base web view reaches it same-origin and behind the NanoKVM login:
 //
 //	/api/mios/ai/*      -> Upstream/*  (HTTP, socket.io polling, websocket upgrade)
-//	/api/mios/ai/session   token helper (see Session)
+//	/api/mios/ai/session   auth helper (see Session)
 //	/api/mios/theme        design tokens of the SSOT-rendered site config
+//	/api/mios/theme/public the visual subset of those, without login
+//
+// Proxy auth bridge: the app (--auth) issues its single-user token only in
+// its rendered page. Instead, the server holds a root-only shared secret
+// (ProxyKey, created by EnsureProxyKey) and sends it on every proxied
+// request as X-Mios-Proxy-Key; the app treats a loopback request carrying
+// the right key like its token holder. A client-supplied X-Mios-Proxy-Key is
+// always removed first, and the value never appears in a URL, a log line or
+// a response. Without the key file the proxy behaves exactly as before.
 //
 // The proxy never fetches the app's page (GET /) or any video stream itself:
-// the only request it originates is the session probe, GET /get_status.
+// the only requests it originates are the session probes, GET /mios/health
+// and GET /get_status.
 package miosai
 
 import (
@@ -15,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -39,8 +50,13 @@ type Options struct {
 	Upstream              string
 	DialTimeout           time.Duration
 	ResponseHeaderTimeout time.Duration
-	// ProbeTimeout bounds the session probe (GET /get_status).
+	// ProbeTimeout bounds each session probe (GET /mios/health, GET /get_status).
 	ProbeTimeout time.Duration
+	// Key is the proxy auth bridge secret; nil (or a missing file) disables
+	// the bridge.
+	Key *ProxyKey
+	// Site gives the session helper the AI Mode title and terminal summary.
+	Site *Theme
 }
 
 // Proxy is the /api/mios/ai/* handler.
@@ -49,6 +65,8 @@ type Proxy struct {
 	upstream *url.URL
 	rp       *httputil.ReverseProxy
 	probe    *http.Client
+	key      *ProxyKey
+	site     *Theme
 }
 
 // NewProxy validates the upstream and builds the reverse proxy.
@@ -66,7 +84,8 @@ func NewProxy(o Options) (*Proxy, error) {
 		o.ResponseHeaderTimeout = 120 * time.Second
 	}
 	if o.ProbeTimeout <= 0 {
-		o.ProbeTimeout = 3 * time.Second
+		// /mios/health may take one screenshot call when its cached frame is stale.
+		o.ProbeTimeout = 6 * time.Second
 	}
 
 	transport := &http.Transport{
@@ -78,7 +97,7 @@ func NewProxy(o Options) (*Proxy, error) {
 		ForceAttemptHTTP2:     false,
 	}
 
-	p := &Proxy{enabled: o.Enabled, upstream: u}
+	p := &Proxy{enabled: o.Enabled, upstream: u, key: o.Key, site: o.Site}
 	p.rp = &httputil.ReverseProxy{
 		Rewrite:        p.rewrite,
 		Transport:      transport,
@@ -116,8 +135,9 @@ func (p *Proxy) Handle(c *gin.Context) {
 	p.rp.ServeHTTP(c.Writer, c.Request)
 }
 
-// rewrite strips the mount prefix and the NanoKVM credentials. X-Auth-Token
-// (the app's own token) passes through untouched.
+// rewrite strips the mount prefix and the NanoKVM credentials, and replaces
+// any client-supplied X-Mios-Proxy-Key with the server's own (or none).
+// X-Auth-Token (the app's own token) passes through untouched.
 func (p *Proxy) rewrite(r *httputil.ProxyRequest) {
 	r.SetURL(p.upstream)
 	// SetURL joined the upstream path with the full incoming path; replace it
@@ -137,6 +157,10 @@ func (p *Proxy) rewrite(r *httputil.ProxyRequest) {
 	r.SetXForwarded()
 	r.Out.Header.Del("Authorization")
 	dropCookie(r.Out.Header, nanoKVMCookie)
+	dropProxyKey(r.Out.Header)
+	if key, ok := p.key.Get(); ok {
+		r.Out.Header.Set(ProxyKeyHeader, key)
+	}
 }
 
 func stripPrefix(p string) string {
@@ -148,6 +172,18 @@ func stripPrefix(p string) string {
 }
 
 // dropCookie removes one cookie from the Cookie header(s), keeping the rest.
+// dropProxyKey removes every spelling of X-Mios-Proxy-Key: the canonical
+// one and the non-canonical keys Go keeps for names it does not normalise,
+// such as X_Mios_Proxy_Key, which a WSGI server may fold into the same
+// HTTP_X_MIOS_PROXY_KEY variable as the real header.
+func dropProxyKey(h http.Header) {
+	for k := range h {
+		if strings.EqualFold(strings.ReplaceAll(k, "_", "-"), ProxyKeyHeader) {
+			delete(h, k)
+		}
+	}
+}
+
 func dropCookie(h http.Header, name string) {
 	lines := h.Values("Cookie")
 	if len(lines) == 0 {
@@ -176,6 +212,7 @@ func dropCookie(h http.Header, name string) {
 // the app is rewritten under the prefix, and the app's cookies are scoped to
 // the prefix instead of the whole NanoKVM origin.
 func (p *Proxy) modifyResponse(resp *http.Response) error {
+	dropProxyKey(resp.Header) // an app that echoes it must not hand it to the browser
 	if loc := resp.Header.Get("Location"); loc != "" {
 		resp.Header.Set("Location", p.rewriteLocation(loc))
 	}
@@ -258,11 +295,24 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 type SessionInfo struct {
 	// Auth reports whether the app runs with --auth (single-user token).
 	Auth bool `json:"auth"`
+	// Bridged reports that the proxy auth bridge is live: the server
+	// authenticates every proxied request, so the page sends no token.
+	Bridged bool `json:"bridged,omitempty"`
 	// Token is the app's X-Auth-Token for this user, or null when the
-	// server cannot obtain one.
+	// server cannot obtain one (always null when Bridged).
 	Token *string `json:"token"`
-	// Reason explains a null token when Auth is true.
+	// Reason explains a null token when Auth is true and Bridged is false.
 	Reason string `json:"reason,omitempty"`
+	// UI is set when Bridged: the AI Mode title and the terminal summary
+	// (node names only; null when the terminal is not configured).
+	UI *SessionUI `json:"ui,omitempty"`
+}
+
+// SessionUI is the part of the app's /mios/ui payload the page needs before
+// it can call the app.
+type SessionUI struct {
+	Title    string        `json:"title"`
+	Terminal *TerminalInfo `json:"terminal"`
 }
 
 // ReasonTokenOnlyInPage explains why no token is returned for an app started
@@ -271,40 +321,93 @@ const ReasonTokenOnlyInPage = "the AI Mode app (--auth) issues its single-user X
 	"(GET /), which this server does not fetch or scrape; run the app bound to loopback without --auth " +
 	"(MIOS_CUA_HOST=127.0.0.1, NanoKVM login is then the gate) or give the app a loopback token-issue endpoint"
 
+// ReasonBridgeRefused explains a null token when the server holds the proxy
+// key but the app (an older build) does not accept it.
+const ReasonBridgeRefused = "the AI Mode app (--auth) did not accept the NanoKVM proxy key (X-Mios-Proxy-Key); " +
+	"update the app to a build that reads the proxy key file, or run it bound to loopback without --auth"
+
 // Session reports how the base web view authenticates to the app.
 //
-// The app's auth_required check is X-Auth-Token == first_user_token, and
-// that token is only ever written into the page rendered at GET /. So the
-// server probes GET /get_status without a token (read-only, no session slot
-// taken, no frame fetched): 200 means --auth is off and no token is needed;
-// 403 means --auth is on and the token cannot be obtained without scraping
-// the page, so token is null with a reason.
+// Bridged: when the proxy key file is usable, the server probes
+// GET /mios/health (unauthenticated liveness) and then GET /get_status
+// carrying the key. 200 means the app honours the bridge: the answer is
+// {auth:true, bridged:true, token:null, ui:{title, terminal}}, and the page
+// calls the app through the proxy with no token at all.
+//
+// Otherwise (no key file, or an app without /mios/health) the server probes
+// GET /get_status without a token (read-only, no session slot taken, no frame
+// fetched): 200 means --auth is off and no token is needed; 403 means --auth
+// is on and the token cannot be obtained without scraping the page, so token
+// is null with a reason.
 func (p *Proxy) Session(c *gin.Context) {
 	ctx := c.Request.Context()
+	if key, ok := p.key.Get(); ok {
+		switch p.probeStatus(ctx, "/mios/health", "") {
+		case http.StatusOK:
+			switch p.probeStatus(ctx, "/get_status", key) {
+			case http.StatusOK:
+				title, term := p.site.site()
+				p.sessionAnswer(c, SessionInfo{Auth: true, Bridged: true, Token: nil,
+					UI: &SessionUI{Title: title, Terminal: term}})
+			case http.StatusForbidden, http.StatusUnauthorized:
+				p.sessionAnswer(c, SessionInfo{Auth: true, Token: nil, Reason: ReasonBridgeRefused})
+			default:
+				p.sessionUnavailable(c)
+			}
+			return
+		case 0:
+			p.sessionUnavailable(c)
+			return
+		}
+		// An app without /mios/health predates the bridge: legacy probe.
+	}
+
+	switch p.probeStatus(ctx, "/get_status", "") {
+	case http.StatusOK:
+		p.sessionAnswer(c, SessionInfo{Auth: false})
+	case http.StatusForbidden, http.StatusUnauthorized:
+		p.sessionAnswer(c, SessionInfo{Auth: true, Token: nil, Reason: ReasonTokenOnlyInPage})
+	default:
+		p.sessionUnavailable(c)
+	}
+}
+
+func (p *Proxy) sessionAnswer(c *gin.Context, info SessionInfo) {
+	writeJSON(c.Writer, http.StatusOK, map[string]any{"code": 0, "msg": "success", "data": info})
+}
+
+func (p *Proxy) sessionUnavailable(c *gin.Context) {
+	writeJSON(c.Writer, http.StatusServiceUnavailable, map[string]any{"code": -1, "msg": "ai mode unavailable"})
+}
+
+// probeStatus GETs path on the app and returns the status code, or 0 when
+// the app cannot be reached. A non-empty key is sent as X-Mios-Proxy-Key.
+// The body is discarded; /mios/health must also say {"ok": true}.
+func (p *Proxy) probeStatus(ctx context.Context, path, key string) int {
 	target := *p.upstream
-	target.Path = p.upstream.Path + "/get_status"
+	target.Path = p.upstream.Path + path
+	target.RawPath = ""
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
-		writeJSON(c.Writer, http.StatusInternalServerError, map[string]any{"code": -1, "msg": "ai mode session probe failed"})
-		return
+		return 0
 	}
 	req.Header.Set("Accept", "application/json")
+	if key != "" {
+		req.Header.Set(ProxyKeyHeader, key)
+	}
 	resp, err := p.probe.Do(req)
 	if err != nil {
-		writeJSON(c.Writer, http.StatusServiceUnavailable, map[string]any{"code": -1, "msg": "ai mode unavailable"})
-		return
+		return 0
 	}
-	_ = resp.Body.Close()
-
-	var info SessionInfo
-	switch resp.StatusCode {
-	case http.StatusOK:
-		info = SessionInfo{Auth: false}
-	case http.StatusForbidden, http.StatusUnauthorized:
-		info = SessionInfo{Auth: true, Token: nil, Reason: ReasonTokenOnlyInPage}
-	default:
-		writeJSON(c.Writer, http.StatusServiceUnavailable, map[string]any{"code": -1, "msg": "ai mode unavailable"})
-		return
+	defer resp.Body.Close()
+	if path == "/mios/health" && resp.StatusCode == http.StatusOK {
+		var h struct {
+			OK bool `json:"ok"`
+		}
+		if json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&h) != nil || !h.OK {
+			return http.StatusBadGateway
+		}
 	}
-	writeJSON(c.Writer, http.StatusOK, map[string]any{"code": 0, "msg": "success", "data": info})
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+	return resp.StatusCode
 }

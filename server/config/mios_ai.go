@@ -19,6 +19,11 @@ type MiosAi struct {
 	// It does not cut streaming bodies or upgraded websockets. The app's
 	// non-streaming /mios/ask waits on a model call, hence the generous default.
 	ResponseHeaderTimeoutS int `yaml:"response_header_timeout_s" mapstructure:"response_header_timeout_s"`
+	// ProxyKeyPath is the root-only (0600) shared secret of the proxy auth
+	// bridge. The server creates it at startup when missing and sends it to
+	// the app as X-Mios-Proxy-Key on every proxied request; the app reads it
+	// and treats a loopback request carrying it like its token holder.
+	ProxyKeyPath string `yaml:"proxy_key_path" mapstructure:"proxy_key_path"`
 }
 
 var defaultMiosAi = MiosAi{
@@ -27,6 +32,7 @@ var defaultMiosAi = MiosAi{
 	ThemePath:              "/etc/mios/nanokvm-ai.json",
 	DialTimeoutMs:          2000,
 	ResponseHeaderTimeoutS: 120,
+	ProxyKeyPath:           "/etc/mios/nanokvm-ai-proxy.key",
 }
 
 // checkMiosAiDefault fills the mios_ai block for configuration files written
@@ -50,5 +56,8 @@ func checkMiosAiDefault() {
 	}
 	if a.ResponseHeaderTimeoutS <= 0 {
 		a.ResponseHeaderTimeoutS = d.ResponseHeaderTimeoutS
+	}
+	if a.ProxyKeyPath == "" {
+		a.ProxyKeyPath = d.ProxyKeyPath
 	}
 }
