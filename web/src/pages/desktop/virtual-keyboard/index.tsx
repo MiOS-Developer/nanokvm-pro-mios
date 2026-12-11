@@ -10,6 +10,7 @@ import 'react-simple-keyboard/build/css/index.css';
 import '@/assets/styles/keyboard.css';
 
 import { ConfigProvider, Segmented, Select, theme } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from 'react-responsive';
 
 import { getKeycode, getModifierBit } from '@/lib/keymap.ts';
@@ -26,7 +27,13 @@ import {
   specialKeyMap
 } from './virtual-keys.ts';
 
-export const VirtualKeyboard = () => {
+type VirtualKeyboardProps = {
+  // docked: the full keyboard sits under the video in the MiOS layout (no drawer)
+  docked?: boolean;
+};
+
+export const VirtualKeyboard = ({ docked = false }: VirtualKeyboardProps) => {
+  const { t } = useTranslation();
   const isBigScreen = useMediaQuery({ minWidth: 850 });
 
   const [isKeyboardOpen, setIsKeyboardOpen] = useAtom(isKeyboardOpenAtom);
@@ -203,6 +210,76 @@ export const VirtualKeyboard = () => {
     return theme;
   }
 
+  const keyboards = (
+    <div data-vaul-no-drag className="keyboardContainer w-full">
+      {/* main keyboard */}
+      <Keyboard
+        buttonTheme={getButtonTheme()}
+        keyboardRef={(r) => (keyboardRef.current = r)}
+        onKeyPress={onKeyPress}
+        onKeyReleased={onKeyReleased}
+        layoutName={keyboardLayout}
+        {...keyboardOptions}
+      />
+
+      {/* control keyboard */}
+      {isBigScreen && (
+        <div className="controlArrows">
+          <Keyboard
+            onKeyPress={onKeyPress}
+            onKeyReleased={onKeyReleased}
+            {...keyboardControlPadOptions}
+          />
+
+          <Keyboard
+            onKeyPress={onKeyPress}
+            onKeyReleased={onKeyReleased}
+            {...keyboardArrowsOptions}
+          />
+        </div>
+      )}
+    </div>
+  );
+
+  const selectors = (
+    <div className="flex items-center space-x-5">
+      <Select
+        size="small"
+        style={{ minWidth: 90 }}
+        defaultValue={keyboardLanguage}
+        options={languages}
+        onChange={selectLanguage}
+      />
+
+      {keyboardLanguage === 'en' && (
+        <Segmented size="small" options={systems} value={keyboardSystem} onChange={selectSystem} />
+      )}
+    </div>
+  );
+
+  if (docked) {
+    if (!isKeyboardOpen) return null;
+
+    return (
+      <div className="mios-keyboard-dock" role="region" aria-label={t('keyboard.virtual')}>
+        <div className="mios-phead">
+          <span className="mios-title">{t('keyboard.virtual')}</span>
+          {selectors}
+          <button
+            type="button"
+            className="mios-icon-btn"
+            aria-label={t('mios.keyboard.close')}
+            onClick={() => setIsKeyboardOpen(false)}
+          >
+            <XIcon size={16} />
+          </button>
+        </div>
+
+        {keyboards}
+      </div>
+    );
+  }
+
   return (
     <Drawer.Root open={isKeyboardOpen} onOpenChange={setIsKeyboardOpen} modal={false}>
       <Drawer.Portal>
@@ -219,24 +296,7 @@ export const VirtualKeyboard = () => {
                   algorithm: theme.defaultAlgorithm
                 }}
               >
-                <div className="flex items-center space-x-5">
-                  <Select
-                    size="small"
-                    style={{ minWidth: 90 }}
-                    defaultValue={keyboardLanguage}
-                    options={languages}
-                    onChange={selectLanguage}
-                  />
-
-                  {keyboardLanguage === 'en' && (
-                    <Segmented
-                      size="small"
-                      options={systems}
-                      value={keyboardSystem}
-                      onChange={selectSystem}
-                    />
-                  )}
-                </div>
+                {selectors}
               </ConfigProvider>
 
               <div className="flex w-[100px] items-center justify-end">
@@ -252,34 +312,7 @@ export const VirtualKeyboard = () => {
 
           <div className="h-px flex-shrink-0 border-b bg-neutral-300" />
 
-          <div data-vaul-no-drag className="keyboardContainer w-full">
-            {/* main keyboard */}
-            <Keyboard
-              buttonTheme={getButtonTheme()}
-              keyboardRef={(r) => (keyboardRef.current = r)}
-              onKeyPress={onKeyPress}
-              onKeyReleased={onKeyReleased}
-              layoutName={keyboardLayout}
-              {...keyboardOptions}
-            />
-
-            {/* control keyboard */}
-            {isBigScreen && (
-              <div className="controlArrows">
-                <Keyboard
-                  onKeyPress={onKeyPress}
-                  onKeyReleased={onKeyReleased}
-                  {...keyboardControlPadOptions}
-                />
-
-                <Keyboard
-                  onKeyPress={onKeyPress}
-                  onKeyReleased={onKeyReleased}
-                  {...keyboardArrowsOptions}
-                />
-              </div>
-            )}
-          </div>
+          {keyboards}
         </Drawer.Content>
         <Drawer.Overlay />
       </Drawer.Portal>

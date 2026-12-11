@@ -11,12 +11,11 @@ import { videoModeAtom } from '@/jotai/screen.ts';
 import { Head } from '@/components/head.tsx';
 
 import { Keyboard } from './keyboard';
-import { Menu } from './menu';
 import { Message } from './message.tsx';
+import { MiosShell } from './mios/shell.tsx';
 import { Mouse } from './mouse';
 import { initializeMouseInputLifecycle, releaseMouseInput } from './mouse/lifecycle.ts';
 import { Notification } from './notification.tsx';
-import { Screen } from './screen';
 import { VirtualKeyboard } from './virtual-keyboard';
 
 export const Desktop = () => {
@@ -65,14 +64,14 @@ export const Desktop = () => {
 
       {videoMode && (
         <>
-          <Menu />
-          <Screen />
+          <MiosShell />
           <Mouse />
           <Keyboard />
         </>
       )}
 
-      <VirtualKeyboard />
+      {/* big screens dock the keyboard under the video (MiosShell); small screens keep the drawer */}
+      {!isBigScreen && <VirtualKeyboard />}
     </>
   );
 };

@@ -13,6 +13,7 @@ const SKIP_BROWSER_NOTIFICATION_KEY = 'nano-kvm-skip-browser-notification';
 const MENU_DISABLED_ITEMS_KEY = 'nano-kvm-menu-disabled-items';
 const MENU_AUTO_HIDE_KEY = 'nano-kvm-menu-auto-hide';
 const POWER_CONFIRM_KEY = 'nano-kvm-power-confirm';
+const MIOS_LAYOUT_KEY = 'nano-kvm-mios-layout';
 
 type ItemWithExpiry = {
   value: string;
@@ -173,4 +174,20 @@ export function getPowerConfirm() {
 
 export function setPowerConfirm(enabled: boolean) {
   localStorage.setItem(POWER_CONFIRM_KEY, String(enabled));
+}
+
+// MiOS desktop layout (pinned / unpinned, side panels); JSON, validated by the caller
+export function getMiosLayout(): unknown {
+  const value = localStorage.getItem(MIOS_LAYOUT_KEY);
+  if (!value) return null;
+
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+
+export function setMiosLayout(layout: unknown) {
+  localStorage.setItem(MIOS_LAYOUT_KEY, JSON.stringify(layout));
 }

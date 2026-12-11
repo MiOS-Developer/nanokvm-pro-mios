@@ -7,6 +7,51 @@ const en = {
       terminal: 'Terminal',
       wifi: 'Wi-Fi'
     },
+    mios: {
+      layout: {
+        title: 'Layout',
+        pinned: 'Pinned panels',
+        unpinned: 'Floating panels',
+        pin: 'Pin panels beside the desktop',
+        unpin: 'Float panels over the desktop',
+        leftPanel: 'Tools panel',
+        rightPanel: 'Signal panel',
+        closePanel: 'Close panel',
+        resize: 'Drag to resize; double-click for the golden size'
+      },
+      tools: {
+        title: 'Tools',
+        session: 'Session',
+        desktop: 'Desktop',
+        input: 'Input',
+        keyboard: 'On-screen keyboard'
+      },
+      signal: {
+        title: 'Signal',
+        status: 'Video signal',
+        mode: 'Video mode',
+        rotation: 'Rotation · scale',
+        normal: 'Signal OK',
+        noImage: 'No signal',
+        vencError: 'Encoder error',
+        bufferFull: 'Buffer full',
+        inconsistent: 'Video mode mismatch',
+        unknown: 'Unknown',
+        noSignalHint:
+          'No picture from the host. Firmware (BIOS / UEFI) and boot-loader screens often need the HDMI input re-plugged: turn on HDMI signal recovery, or toggle HDMI passthrough off and on.'
+      },
+      hdmi: {
+        title: 'HDMI',
+        recovery: 'HDMI signal recovery',
+        recoveryDesc: 'Re-plug the HDMI input when the signal is lost or unstable',
+        recoveryTip:
+          'Pulses hot-plug on the HDMI input so the host re-reads the EDID and retrains the link. Helps when BIOS / UEFI or boot screens show no picture or flicker.',
+        unavailable: 'This NanoKVM server offers no HDMI switches.'
+      },
+      keyboard: {
+        close: 'Close keyboard'
+      }
+    },
     auth: {
       login: 'Login',
       placeholderUsername: 'Username',
