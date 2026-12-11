@@ -2,7 +2,7 @@ import { atom } from 'jotai';
 
 import * as storage from '@/lib/localstorage.ts';
 
-// PINNED: the MiOS Portal browser layout (tool panel left, signal panel right, KVM video in the centre).
+// PINNED: the MiOS Portal browser layout (tool panel left, the AI panel right, KVM video in the centre).
 // UNPINNED: the KVM video fills the window and the panels float over it.
 export type MiosLayoutMode = 'pinned' | 'unpinned';
 
@@ -12,16 +12,22 @@ export type MiosPanelState = {
   width: number | null;
 };
 
+// The right panel's tabs: MiOS AI chat (the Portal's chat panel), the signal tools, the KVM terminal.
+export type MiosRightTab = 'ai' | 'signal' | 'term';
+export const MIOS_RIGHT_TABS: MiosRightTab[] = ['ai', 'signal', 'term'];
+
 export type MiosLayout = {
   mode: MiosLayoutMode;
   left: MiosPanelState;
   right: MiosPanelState;
+  rightTab: MiosRightTab;
 };
 
 export const defaultMiosLayout: MiosLayout = {
   mode: 'pinned',
   left: { open: true, width: null },
-  right: { open: true, width: null }
+  right: { open: true, width: null },
+  rightTab: 'ai'
 };
 
 function parsePanel(value: unknown, fallback: MiosPanelState): MiosPanelState {
@@ -44,7 +50,10 @@ export function parseMiosLayout(value: unknown): MiosLayout {
   return {
     mode: layout.mode === 'unpinned' ? 'unpinned' : 'pinned',
     left: parsePanel(layout.left, defaultMiosLayout.left),
-    right: parsePanel(layout.right, defaultMiosLayout.right)
+    right: parsePanel(layout.right, defaultMiosLayout.right),
+    rightTab: MIOS_RIGHT_TABS.includes(layout.rightTab as MiosRightTab)
+      ? (layout.rightTab as MiosRightTab)
+      : defaultMiosLayout.rightTab
   };
 }
 

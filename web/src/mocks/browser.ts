@@ -1,6 +1,8 @@
 import { http, HttpResponse } from 'msw';
 import { setupWorker } from 'msw/browser';
 
+import { miosAiHandlers } from './mios-ai.ts';
+
 // HDMI switches of the MiOS desktop view (state kept in memory for the mocked session)
 const hdmiState = { recovery: true, passthrough: true };
 
@@ -79,6 +81,8 @@ const LOOPOUT_NOTE =
   'selected EDID.';
 
 export const handlers = [
+  ...miosAiHandlers,
+
   http.get('/api/vm/hdmi/recovery', () => {
     return HttpResponse.json({
       code: 0,

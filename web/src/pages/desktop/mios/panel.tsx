@@ -8,6 +8,8 @@ import { MiosPanelSide } from '@/lib/mios-theme.ts';
 type PanelProps = {
   side: MiosPanelSide;
   title: string;
+  // replaces the title text in the panel's top row (the right panel's tabs)
+  header?: ReactNode;
   width: number;
   // fit a requested width (min sizes, page minimum, golden snap)
   fitWidth: (requested: number) => number;
@@ -18,11 +20,12 @@ type PanelProps = {
   children: ReactNode;
 };
 
-// A MiOS glass panel (the Portal's side panel): resized by dragging its inner edge, a double click
+// A MiOS glass panel (the Portal's side panel; the glass itself is .mios-glass in mios.css): resized by dragging its inner edge, a double click
 // gives the golden size back. Pinned or floating is decided by the shell around it.
 export const Panel = ({
   side,
   title,
+  header,
   width,
   fitWidth,
   onResize,
@@ -71,12 +74,12 @@ export const Panel = ({
 
   return (
     <aside
-      className={clsx('mios-panel', side === 'left' ? 'mios-slot-left' : 'mios-slot-right')}
+      className={clsx('mios-panel mios-glass', side === 'left' ? 'mios-slot-left' : 'mios-slot-right')}
       style={{ width: dragWidth ?? width }}
       aria-label={title}
     >
       <div className="mios-phead">
-        <span className="mios-title">{title}</span>
+        {header ?? <span className="mios-title">{title}</span>}
         {actions}
         <button
           type="button"

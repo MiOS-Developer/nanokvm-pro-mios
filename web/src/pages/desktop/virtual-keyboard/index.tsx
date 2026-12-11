@@ -291,7 +291,7 @@ export const VirtualKeyboard = ({ docked = false }: VirtualKeyboardProps) => {
     if (!isKeyboardOpen) return null;
 
     return (
-      <div className="mios-keyboard-dock" role="region" aria-label={t('keyboard.virtual')}>
+      <div className="mios-keyboard-dock mios-glass" role="region" aria-label={t('keyboard.virtual')}>
         <div className="mios-phead">
           <span className="mios-title">{t('keyboard.virtual')}</span>
           {selectors}

@@ -80,7 +80,7 @@ export const Menu = ({ docked = false, showLayout = false }: MenuProps) => {
   const toolbar = (
     <div
       className={clsx(
-        'mios-toolbar h-[36px] items-center rounded bg-neutral-800/80 pl-1 pr-2 transition-all duration-300',
+        'mios-toolbar mios-glass h-[36px] items-center rounded bg-neutral-800/80 pl-1 pr-2 transition-all duration-300',
         isMenuExpanded ? 'flex' : 'hidden',
         isHidden ? '-translate-y-[110%] opacity-80' : 'translate-y-0 opacity-100'
       )}
@@ -146,7 +146,7 @@ export const Menu = ({ docked = false, showLayout = false }: MenuProps) => {
       >
         {toolbar}
         {!isMenuExpanded && (
-          <div className="mios-expand">
+          <div className="mios-expand mios-glass">
             <Expand toggleMenu={setIsMenuExpanded} />
           </div>
         )}

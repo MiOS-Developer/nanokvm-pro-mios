@@ -1,71 +1,111 @@
 /*
  * MiOS theme layer for the NanoKVM desktop view.
  *
- * Every value below is taken from the MiOS design SSOT (usr/share/mios/mios.toml) and mirrors the
- * MiOS NanoKVM AI Mode page and the MiOS Portal panels:
- *   [colors]                          palette (Hokusai)
- *   [theme.shell]                     bar / inset / gap / glass fill, outline, hover and selection alphas
- *   [theme.shell.glass_states]        glass fill per state (focused = floating, tiled = pinned)
- *   [desktop.hyprland.config.decoration] rounding R = 28, blur size 10, inactive shadow colour
- *   [desktop.portal]                  surface_opacity_pct (cards and controls over the glass)
- *   [desktop.portal.gecko.layout]     panel minimum sizes, transition, pinned gap, page minimum, golden split
- *   [desktop.topbar].popup_ms         popups and hover transitions
- * The design-language rules (see [theme.shell] in mios.toml):
- *   control = bar - 2 x inset, corner(h) = min(R, h / 2), panel = min(R, bar / 2 + inset).
- * Numeric layout values the TypeScript needs live in src/lib/mios-theme.ts (same sources).
+ * Every value is a MiOS design SSOT token (usr/share/mios/mios.toml). At load the shell reads
+ * GET /api/mios/theme (the device's /etc/mios/nanokvm-ai.json, rendered from mios.toml by
+ * mios-nanokvm-render) and sets the custom properties of the block below on <html>
+ * (src/lib/mios-theme.ts miosCssVars). The block holds the compiled-in defaults: the same mios.toml
+ * values, generated from MIOS_SSOT_DEFAULTS (tests/mios-theme.test.ts fails when the two differ).
+ *
+ * The glass is the MiOS window glass, as the MiOS Portal (miosPanelSheet / miosEdgeLight) and the
+ * MiOS AI Mode page draw it, from the hyprglass "mios" preset:
+ *   fill      [colors].bg at the window state's [theme.shell.glass_states] level, over the preset's
+ *             tint (palette_tint at tint_alpha)
+ *   frost     backdrop blur of 4 x blur_strength x sqrt(blur_iterations) DEVICE px (hyprglass' sigma),
+ *             after the page light limit (panel_page_light_pct)
+ *   specular  a streak along the lit edge at specular_angle, specular_strength x (1 + edge_pass),
+ *             falling off over edge_pass_width
+ *   bevel     a ring bevel_size wide lit from bevel_angle (the same light) in the bevel colour, shaded
+ *             opposite (bevel_shadow); nine-sliced at the rounding
+ *   rim       the fresnel rim (palette_fresnel at fresnel_strength) and an inner shadow opposite the light
+ *   shadow    decoration.shadow.color_inactive, spread 0.28 x range, blurred twice that
+ *   motion    windowsIn (open), windowsOut (close), fadeIn / fadeOut, popup_ms ([desktop.hyprland])
+ * Design language ([theme.shell]): control = bar - 2 x inset, corner(h) = min(R, h / 2),
+ * panel = min(R, bar / 2 + inset); a pinned panel keeps R - panel_pinned_gap_px.
  */
+
+/* @mios-ssot-defaults begin (generated from MIOS_SSOT_DEFAULTS; do not edit by hand) */
 :root {
-  /* [colors] */
   --mios-bg: #282262;
-  --mios-fg: #e7dfd3;
-  --mios-accent: #1a407f;
-  --mios-accent-bright: #3d6ba8; /* ansi_12_bright_blue: the accent where it must read on the dark glass */
-  --mios-cursor: #f35c15;
-  --mios-success: #3e7765;
-  --mios-warning: #f35c15;
-  --mios-error: #dc271b;
-  --mios-muted: #948e8e;
-  --mios-subtle: #b7c9d7;
-  --mios-silver: #e0e0e0;
-
-  /* [theme.shell] geometry */
-  --mios-bar: 28px; /* top_height_px */
-  --mios-inset: 6px; /* inset_px */
-  --mios-gap: 8px; /* edge_margin_px */
-  --mios-control: calc(var(--mios-bar) - 2 * var(--mios-inset));
-  --mios-radius: 28px; /* [desktop.hyprland.config.decoration].rounding */
-  --mios-panel-radius: min(var(--mios-radius), calc(var(--mios-bar) / 2 + var(--mios-inset)));
+  --mios-fg: #E7DFD3;
+  --mios-accent: #1A407F;
+  --mios-accent-bright: #3D6BA8;
+  --mios-cursor: #F35C15;
+  --mios-success: #3E7765;
+  --mios-warning: #F35C15;
+  --mios-error: #DC271B;
+  --mios-info: #1A407F;
+  --mios-muted: #948E8E;
+  --mios-subtle: #B7C9D7;
+  --mios-bar: 28px;
+  --mios-inset: 6px;
+  --mios-gap: 8px;
+  --mios-control: 16px;
+  --mios-radius: 28px;
+  --mios-panel-radius: 20px;
+  --mios-panel-pad: 14px;
   --mios-hairline: 1px;
-  --mios-toolbar-h: calc(var(--mios-bar) + var(--mios-inset));
-
-  /* [theme.font] (GeistMono Nerd Font Mono, size 12; titles + title_font_step_px 4). The device does
-     not ship the font, so the browser falls back to its own monospace. */
+  --mios-corner-k: 1;
   --mios-font-family: 'GeistMono Nerd Font Mono', 'Geist Mono', ui-monospace, monospace;
   --mios-font-size: 12px;
   --mios-title-size: 16px;
+  --mios-pinned-gap: 2px;
+  --mios-panel-ms: 220ms;
+  --mios-page-light: 0.45;
+  --mios-page-light-inv: 2.2222;
+  --mios-popup-ms: 200ms;
+  --mios-ease: cubic-bezier(0, 0.75, 0.15, 1);
+  --mios-open-ms: 450ms;
+  --mios-open-scale: 1;
+  --mios-close-ms: 550ms;
+  --mios-close-ease: cubic-bezier(0, 0, 1, 1);
+  --mios-fade-in-ms: 450ms;
+  --mios-fade-in-ease: cubic-bezier(0, 0.75, 0.15, 1);
+  --mios-fade-out-ms: 700ms;
+  --mios-fade-out-ease: cubic-bezier(0, 0, 1, 1);
+  --mios-fill-pct: 22%;
+  --mios-focused-pct: 22%;
+  --mios-tiled-pct: 22%;
+  --mios-maximized-pct: 22%;
+  --mios-fullscreen-pct: 22%;
+  --mios-outline-pct: 14%;
+  --mios-hover-pct: 50%;
+  --mios-selection-pct: 65%;
+  --mios-surface-pct: 55%;
+  --mios-raised-pct: 8%;
+  --mios-deco-blur: 20px;
+  --mios-saturate: 1.25;
+  --mios-brightness: 0.88;
+  --mios-contrast: 1.08;
+  --mios-frost: 1.4142;
+  --mios-page-blur: 20px;
+  --mios-tint: color-mix(in srgb, #282262 8%, transparent);
+  --mios-specular-angle: 0deg;
+  --mios-specular-alpha: 50%;
+  --mios-specular-color: #E7DFD3;
+  --mios-fresnel-color: color-mix(in srgb, #B7C9D7 36%, transparent);
+  --mios-edge-width: 8px;
+  --mios-bevel-size: 10px;
+  --mios-bevel-shade: rgba(0, 0, 0, 0.24);
+  --mios-light-x: 0;
+  --mios-light-y: -1;
+  --mios-shadow-color: rgba(10, 10, 10, 0.2);
+  --mios-shadow-spread: 10.08px;
+  --mios-shadow-blur: 20.16px;
+  --mios-edge-slice: 28;
+  --mios-edge-light: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2257%22%20height%3D%2257%22%3E%3CradialGradient%20id%3D%22ring%22%3E%3Cstop%20offset%3D%220.6491%22%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%220.6842%22%20stop-opacity%3D%220.0486%22%2F%3E%3Cstop%20offset%3D%220.7193%22%20stop-opacity%3D%220.1754%22%2F%3E%3Cstop%20offset%3D%220.7544%22%20stop-opacity%3D%220.352%22%2F%3E%3Cstop%20offset%3D%220.7895%22%20stop-opacity%3D%220.5499%22%2F%3E%3Cstop%20offset%3D%220.8246%22%20stop-opacity%3D%220.7407%22%2F%3E%3Cstop%20offset%3D%220.8596%22%20stop-opacity%3D%220.896%22%2F%3E%3Cstop%20offset%3D%220.8947%22%20stop-opacity%3D%220.9873%22%2F%3E%3Cstop%20offset%3D%220.9298%22%20stop-opacity%3D%220.896%22%2F%3E%3Cstop%20offset%3D%220.9649%22%20stop-opacity%3D%220.352%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3Cmask%20id%3D%22edge%22%20mask-type%3D%22alpha%22%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23ring)%22%2F%3E%3C%2Fmask%3E%3Cg%20mask%3D%22url(%23edge)%22%3E%3ClinearGradient%20id%3D%22shade%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%221%22%20%20stop-opacity%3D%220.24%22%2F%3E%3C%2FlinearGradient%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23shade)%22%2F%3E%3ClinearGradient%20id%3D%22light%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23E7DFD3%22%20stop-opacity%3D%220.24%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23E7DFD3%22%20stop-opacity%3D%220%22%2F%3E%3C%2FlinearGradient%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23light)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+}
+/* @mios-ssot-defaults end */
 
-  /* [desktop.portal.gecko.layout] */
-  --mios-pinned-gap: 2px; /* panel_pinned_gap_px */
-  --mios-panel-ms: 220ms; /* panel_transition_ms */
-  --mios-popup-ms: 200ms; /* [desktop.topbar].popup_ms */
-  --mios-ease: cubic-bezier(0.2, 0, 0, 1);
-
-  /* glass: [theme.shell] + [theme.shell.glass_states] + [desktop.portal] */
-  --mios-fill-pct: 22%; /* glass_states.focused_pct (floating) */
-  --mios-tiled-pct: 22%; /* glass_states.tiled_pct (pinned) */
-  --mios-outline-pct: 14%; /* outline_opacity_pct */
-  --mios-hover-pct: 50%; /* hover_opacity_pct */
-  --mios-selection-pct: 65%; /* selection_opacity_pct */
-  --mios-surface-pct: 55%; /* [desktop.portal].surface_opacity_pct */
-  --mios-scrim-pct: 60%; /* scrim_opacity_pct */
-  --mios-blur: 10px; /* [desktop.hyprland.config.decoration.blur].size */
-  --mios-shadow-range: 36px; /* [desktop.hyprland.config.decoration.shadow].range */
-  --mios-shadow-color: rgba(10, 10, 10, 0.2); /* shadow.color_inactive = rgba(0A0A0A33) */
-
+:root {
+  /* derived tokens (design language) */
+  --mios-device-px: 1px; /* 1 CSS px / devicePixelRatio, kept by the shell */
+  --mios-toolbar-h: calc(var(--mios-bar) + var(--mios-inset));
   --mios-corner-window: var(--mios-radius);
   --mios-corner-pinned: max(0px, calc(var(--mios-radius) - var(--mios-pinned-gap)));
   --mios-corner-bar: min(var(--mios-radius), calc(var(--mios-toolbar-h) / 2));
   --mios-corner-control: min(var(--mios-radius), calc(var(--mios-control) / 2 + var(--mios-inset)));
+  --mios-corner-card: var(--mios-panel-radius);
   --mios-corner-inner: max(0px, calc(var(--mios-panel-radius) - var(--mios-inset)));
 
   --mios-line: var(--mios-hairline) solid
@@ -73,19 +113,113 @@
   --mios-hover-fill: color-mix(in srgb, var(--mios-accent) var(--mios-hover-pct), transparent);
   --mios-select-fill: color-mix(in srgb, var(--mios-accent) var(--mios-selection-pct), transparent);
   --mios-surface: color-mix(in srgb, var(--mios-bg) var(--mios-surface-pct), transparent);
-  --mios-glass-fill: color-mix(in srgb, var(--mios-bg) var(--mios-fill-pct), transparent);
-  --mios-backdrop: blur(var(--mios-blur)) saturate(1.2);
-  --mios-panel-shadow: 0 0 var(--mios-shadow-range) 0 var(--mios-shadow-color);
+  /* [theme.web].raised_tint_pct: raised surfaces (menus) are bg mixed with this much fg */
+  --mios-raised: color-mix(in srgb, var(--mios-fg) var(--mios-raised-pct), var(--mios-bg));
+
+  /* the frost: hyprglass' sigma in device px, after the page light limit */
+  --mios-frost-px: calc(var(--mios-frost) * var(--mios-device-px));
+  --mios-panel-backdrop: brightness(var(--mios-page-light-inv)) brightness(var(--mios-page-light))
+    blur(var(--mios-frost-px));
+  /* the decoration blur (chips over the bare video) */
+  --mios-deco-backdrop: blur(var(--mios-deco-blur)) saturate(var(--mios-saturate))
+    brightness(var(--mios-brightness)) contrast(var(--mios-contrast));
+  --mios-panel-shadow: 0 0 var(--mios-shadow-blur) var(--mios-shadow-spread) var(--mios-shadow-color);
+  /* the inner shadow, opposite the light; the fresnel rim all round */
+  --mios-inner-shadow: inset calc(var(--mios-light-x) * 2 * var(--mios-hairline))
+      calc(var(--mios-light-y) * 2 * var(--mios-hairline)) var(--mios-bevel-size) 0 var(--mios-bevel-shade),
+    inset 0 0 var(--mios-edge-width) 0 var(--mios-fresnel-color);
 }
 
-/* ---------- glass ---------- */
-.mios-glass {
-  background: var(--mios-glass-fill);
-  -webkit-backdrop-filter: var(--mios-backdrop);
-  backdrop-filter: var(--mios-backdrop);
-  border: var(--mios-line);
-  box-shadow: var(--mios-panel-shadow);
+/* ---------- the MiOS glass ---------- */
+.mios-glass,
+.mios-desktop .ant-popover .ant-popover-inner {
+  --mios-glass-pct: var(--mios-focused-pct);
+  --mios-corner-now: var(--mios-corner-window);
+  position: relative;
   color: var(--mios-fg);
+  border: 0;
+  border-radius: var(--mios-corner-now);
+  /* the shell's colour layer over the preset's tint */
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--mios-bg) var(--mios-glass-pct), transparent),
+      color-mix(in srgb, var(--mios-bg) var(--mios-glass-pct), transparent)
+    ),
+    var(--mios-tint);
+  -webkit-backdrop-filter: var(--mios-panel-backdrop);
+  backdrop-filter: var(--mios-panel-backdrop);
+  box-shadow: var(--mios-panel-shadow), var(--mios-inner-shadow);
+}
+
+/* the specular streak along the lit edge (the light at specular_angle, clockwise from the top) */
+.mios-glass::before,
+.mios-desktop .ant-popover .ant-popover-inner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    calc(180deg + var(--mios-specular-angle)),
+    color-mix(in srgb, var(--mios-specular-color) var(--mios-specular-alpha), transparent) 0,
+    color-mix(in srgb, var(--mios-specular-color) calc(var(--mios-specular-alpha) * 0.35), transparent)
+      calc(var(--mios-edge-width) * 0.35),
+    transparent var(--mios-edge-width)
+  );
+  -webkit-mask-image: linear-gradient(
+    calc(90deg + var(--mios-specular-angle)),
+    transparent 2%,
+    #000 28%,
+    #000 72%,
+    transparent 98%
+  );
+  mask-image: linear-gradient(
+    calc(90deg + var(--mios-specular-angle)),
+    transparent 2%,
+    #000 28%,
+    #000 72%,
+    transparent 98%
+  );
+}
+
+/* the bevel ring: lit from bevel_angle, shaded opposite, nine-sliced at the rounding */
+.mios-glass::after,
+.mios-desktop .ant-popover .ant-popover-inner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border: var(--mios-corner-now) solid transparent;
+  border-image: var(--mios-edge-light) var(--mios-edge-slice) stretch;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .mios-glass,
+  .mios-desktop .ant-popover .ant-popover-inner {
+    background: var(--mios-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mios-glass {
+    background: var(--mios-surface);
+  }
+}
+
+/* The open effect of a MiOS window: windowsIn (popin from scale_from) with fadeIn, on the open
+   curve. No filter here: a filtered ancestor would stop the backdrop blur while it runs. */
+@keyframes mios-open {
+  from {
+    opacity: 0;
+    transform: scale(var(--mios-open-scale));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* ---------- the shell: PINNED = the Portal browser layout, UNPINNED = video fullscreen ---------- */
@@ -112,6 +246,23 @@
       transparent 70%
     ),
     var(--mios-bg);
+}
+
+/* the ground: the desktop's picture under the pinned layout (ground.tsx) */
+.mios-ground {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  animation: mios-fade-in var(--mios-fade-in-ms) var(--mios-fade-in-ease) forwards;
+}
+@keyframes mios-fade-in {
+  to {
+    opacity: 1;
+  }
 }
 
 .mios-shell[data-mode='pinned'] > .mios-slot-left {
@@ -148,7 +299,18 @@
   margin: var(--mios-pinned-gap);
   border-radius: var(--mios-corner-pinned);
   overflow: hidden;
-  border: var(--mios-line);
+  box-shadow: 0 0 0 var(--mios-hairline) color-mix(in srgb, var(--mios-subtle) var(--mios-outline-pct), transparent);
+}
+
+/* mocked mode: the test picture where the video would be */
+.mios-mock-desktop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
 }
 
 /* The screen components size themselves to the viewport (h-screen / w-screen / 100vw); inside the
@@ -183,7 +345,6 @@
 
 /* ---------- panels ---------- */
 .mios-panel {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--mios-inset);
@@ -191,26 +352,18 @@
   min-height: 0;
   padding: var(--mios-inset) var(--mios-gap) var(--mios-gap);
   overflow: hidden;
-  border-radius: var(--mios-corner-window);
-  background: var(--mios-glass-fill);
-  -webkit-backdrop-filter: var(--mios-backdrop);
-  backdrop-filter: var(--mios-backdrop);
-  border: var(--mios-line);
-  box-shadow: var(--mios-panel-shadow);
-  color: var(--mios-fg);
   font-size: var(--mios-font-size);
   transition:
     width var(--mios-panel-ms) var(--mios-ease),
     border-radius var(--mios-panel-ms) var(--mios-ease);
-  animation: mios-open var(--mios-panel-ms) var(--mios-ease) both;
+  animation: mios-open var(--mios-open-ms) var(--mios-ease) both;
 }
 
+/* pinned: the tiled glass level, round inside the window's corners */
 .mios-shell[data-mode='pinned'] > .mios-panel {
-  /* --mios-glass-fill is resolved on :root, so the tiled fill is spelled out here */
-  background: color-mix(in srgb, var(--mios-bg) var(--mios-tiled-pct), transparent);
+  --mios-glass-pct: var(--mios-tiled-pct);
+  --mios-corner-now: var(--mios-corner-pinned);
   margin: var(--mios-pinned-gap);
-  border-radius: var(--mios-corner-pinned);
-  box-shadow: none;
 }
 
 .mios-shell[data-mode='unpinned'] > .mios-panel {
@@ -232,21 +385,6 @@
 }
 .mios-shell[data-mode='pinned'] > .mios-panel.mios-slot-right {
   transform-origin: right center;
-}
-
-/* The Portal's open effect, as a page can draw it: the glass resolves out of a slightly smaller,
-   blurred, transparent sheet ([desktop.hyprland.windowshade].open = glass-dissolve-open). */
-@keyframes mios-open {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-    filter: blur(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
 }
 
 body.mios-sizing,
@@ -296,7 +434,7 @@ body.mios-sizing .mios-panel {
   align-items: center;
   gap: var(--mios-inset);
   height: var(--mios-bar);
-  padding-inline-start: var(--mios-inset);
+  padding-inline-start: calc(var(--mios-corner-bar) - var(--mios-inset) * 2);
 }
 .mios-phead .mios-title {
   flex: 1 1 auto;
@@ -306,6 +444,70 @@ body.mios-sizing .mios-panel {
   white-space: nowrap;
   font-weight: 600;
   font-size: var(--mios-title-size);
+}
+
+/* the right panel's tabs: AI, Signal, Terminal (one bar high, as the Portal's tab rows) */
+.mios-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--mios-hairline);
+  overflow: hidden;
+}
+.mios-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mios-inset);
+  height: var(--mios-bar);
+  min-width: 0;
+  padding: 0 calc(var(--mios-inset) * 1.5);
+  border: 0;
+  border-radius: var(--mios-corner-inner);
+  background: transparent;
+  color: var(--mios-fg);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--mios-popup-ms) var(--mios-ease);
+}
+.mios-tab svg {
+  flex: none;
+  color: var(--mios-subtle);
+}
+.mios-tab span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mios-tab:hover {
+  background: var(--mios-hover-fill);
+}
+.mios-tab[aria-selected='true'] {
+  background: var(--mios-select-fill);
+}
+.mios-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mios-muted);
+}
+.mios-dot[data-tone='agent'] {
+  background: var(--mios-warning);
+  animation: mios-pulse calc(var(--mios-popup-ms) * 6) var(--mios-ease) infinite alternate;
+}
+.mios-dot[data-tone='paused'] {
+  background: var(--mios-subtle);
+}
+.mios-dot[data-tone='off'] {
+  background: var(--mios-error);
+}
+@keyframes mios-pulse {
+  to {
+    opacity: 0.35;
+  }
 }
 
 /* square bar-high buttons (the Portal's pin) */
@@ -384,7 +586,7 @@ body.mios-sizing .mios-panel {
 .mios-row .mios-hint {
   flex: none;
   color: var(--mios-muted);
-  font-size: 12px;
+  font-size: var(--mios-font-size);
 }
 
 .mios-section-title {
@@ -400,7 +602,7 @@ body.mios-sizing .mios-panel {
   flex-direction: column;
   gap: var(--mios-gap);
   padding: var(--mios-gap);
-  border-radius: var(--mios-panel-radius);
+  border-radius: var(--mios-corner-card);
   background: var(--mios-surface);
   border: var(--mios-line);
 }
@@ -411,11 +613,12 @@ body.mios-sizing .mios-panel {
   gap: 4px;
   height: calc(var(--mios-control) + 4px);
   padding: 0 var(--mios-inset);
-  border-radius: 999px;
+  border-radius: var(--mios-corner-control);
   background: var(--mios-surface);
   border: var(--mios-line);
+  color: var(--mios-fg);
   white-space: nowrap;
-  font-size: 12px;
+  font: inherit;
 }
 .mios-chip[data-tone='ok'] {
   color: color-mix(in srgb, var(--mios-success) 50%, white);
@@ -426,6 +629,16 @@ body.mios-sizing .mios-panel {
 .mios-chip[data-tone='error'] {
   color: color-mix(in srgb, var(--mios-error) 75%, white);
 }
+.mios-chip-btn {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background var(--mios-popup-ms) var(--mios-ease);
+}
+.mios-chip-btn:hover {
+  background: var(--mios-hover-fill);
+}
 
 .mios-scroll {
   flex: 1 1 auto;
@@ -435,28 +648,495 @@ body.mios-sizing .mios-panel {
   flex-direction: column;
   gap: var(--mios-gap);
 }
-.mios-scroll::-webkit-scrollbar {
+.mios-scroll::-webkit-scrollbar,
+.mios-ai-list::-webkit-scrollbar {
   width: 6px;
 }
-.mios-scroll::-webkit-scrollbar-track {
+.mios-scroll::-webkit-scrollbar-track,
+.mios-ai-list::-webkit-scrollbar-track {
   background: transparent;
 }
-.mios-scroll::-webkit-scrollbar-thumb {
+.mios-scroll::-webkit-scrollbar-thumb,
+.mios-ai-list::-webkit-scrollbar-thumb {
+  border-radius: 3px;
   background: color-mix(in srgb, var(--mios-fg) 25%, transparent);
+}
+
+/* ---------- controls of the AI panel (the AI Mode page's .ctl / .seg / .check) ---------- */
+.mios-grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mios-k {
+  color: var(--mios-muted);
+}
+.mios-ctl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  height: calc(var(--mios-control) + var(--mios-inset));
+  min-width: var(--mios-control);
+  padding: 0 var(--mios-gap);
+  border: 0;
+  border-radius: var(--mios-corner-control);
+  background: transparent;
+  color: var(--mios-fg);
+  font: inherit;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--mios-popup-ms) var(--mios-ease);
+}
+.mios-ctl:hover {
+  background: var(--mios-hover-fill);
+}
+.mios-ctl:disabled {
+  color: var(--mios-muted);
+  cursor: default;
+  background: transparent;
+}
+.mios-ctl-outline {
+  border: var(--mios-line);
+  background: var(--mios-surface);
+}
+.mios-ctl-outline:disabled {
+  background: transparent;
+}
+.mios-ctl-warn {
+  color: color-mix(in srgb, var(--mios-error) 75%, white);
+}
+.mios-ctl-primary {
+  border: var(--mios-line);
+  background: var(--mios-select-fill);
+}
+.mios-ctl-primary:disabled {
+  background: var(--mios-surface);
+}
+
+.mios-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mios-hairline);
+  padding: var(--mios-hairline);
+  height: calc(var(--mios-control) + var(--mios-inset));
+  border: var(--mios-line);
+  border-radius: var(--mios-corner-control);
+  background: var(--mios-surface);
+}
+.mios-seg > button {
+  display: inline-flex;
+  align-items: center;
+  height: calc(var(--mios-control) + var(--mios-inset) - var(--mios-hairline) * 4);
+  padding: 0 var(--mios-inset);
+  border: 0;
+  border-radius: var(--mios-corner-control);
+  background: transparent;
+  color: var(--mios-fg);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--mios-popup-ms) var(--mios-ease);
+}
+.mios-seg > button:hover {
+  background: var(--mios-hover-fill);
+}
+.mios-seg > button[aria-pressed='true'],
+.mios-seg > button[aria-checked='true'] {
+  background: var(--mios-select-fill);
+}
+.mios-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mios-inset);
+  cursor: pointer;
+  color: var(--mios-subtle);
+}
+.mios-check input {
+  margin: 0;
+  accent-color: var(--mios-cursor);
+}
+
+/* ---------- the AI panel ---------- */
+.mios-ai {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mios-inset);
+}
+.mios-ai-ctl {
+  flex: none;
+  gap: var(--mios-inset);
+  padding: var(--mios-inset);
+}
+.mios-ai-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mios-inset);
+  min-height: var(--mios-bar);
+}
+.mios-ai-phase[data-phase='agent'] {
+  color: var(--mios-warning);
+}
+.mios-ai-phase[data-phase='paused'] {
+  color: var(--mios-subtle);
+}
+.mios-ai-phase[data-phase='disconnected'] {
+  color: color-mix(in srgb, var(--mios-error) 75%, white);
+}
+.mios-ai-endpoint {
+  color: var(--mios-subtle);
+}
+.mios-ai-endpoint[data-state='ok'] {
+  color: color-mix(in srgb, var(--mios-success) 55%, white);
+}
+.mios-ai-endpoint[data-state='down'] {
+  color: color-mix(in srgb, var(--mios-error) 75%, white);
+}
+
+.mios-ai-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mios-inset);
+  padding: var(--mios-inset) 2px;
+}
+.mios-ai-empty {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mios-inset);
+  max-width: 28ch;
+  color: var(--mios-muted);
+  text-align: center;
+  line-height: 1.5;
+}
+.mios-ai-empty svg {
+  color: var(--mios-subtle);
+}
+
+.mios-bubble {
+  flex: none;
+  max-width: calc(100% - var(--mios-bar) * 1.5);
+  padding: var(--mios-inset) var(--mios-panel-pad);
+  border: var(--mios-line);
+  border-radius: var(--mios-corner-inner);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.mios-bubble-user {
+  align-self: flex-end;
+  background: var(--mios-select-fill);
+}
+.mios-bubble-ai {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mios-inset);
+  white-space: normal;
+  background: color-mix(in srgb, var(--mios-fg) var(--mios-outline-pct), transparent);
+}
+.mios-ai-run-head {
+  display: flex;
+  align-items: center;
+  gap: var(--mios-inset);
+  color: var(--mios-subtle);
+}
+.mios-ai-run-count {
+  margin-inline-start: auto;
+  color: var(--mios-muted);
+}
+.mios-ai-thoughts {
+  margin: 0;
+  padding-inline-start: var(--mios-panel-pad);
+  color: var(--mios-fg);
+}
+.mios-ai-thoughts li + li {
+  margin-top: 2px;
+}
+.mios-ai-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+}
+.mios-ai-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mios-inset);
+}
+.mios-ai-step .mios-ind {
+  align-self: center;
+}
+.mios-ai-step-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mios-ai-step-detail {
+  color: var(--mios-muted);
+  overflow-wrap: anywhere;
+}
+.mios-ai-question {
+  padding: var(--mios-inset) var(--mios-gap);
+  border-radius: var(--mios-corner-inner);
+  border: var(--mios-hairline) solid color-mix(in srgb, var(--mios-warning) 45%, transparent);
+  background: color-mix(in srgb, var(--mios-warning) 12%, transparent);
+}
+.mios-ai-question strong {
+  color: var(--mios-warning);
+  font-weight: 600;
+}
+.mios-ai-answer {
+  white-space: pre-wrap;
+}
+.mios-ai-operate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mios-inset);
+}
+.mios-ai-think {
+  border-radius: var(--mios-corner-inner);
+  background: color-mix(in srgb, var(--mios-fg) var(--mios-outline-pct), transparent);
+}
+.mios-ai-think > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--mios-inset);
+  padding: 4px var(--mios-inset);
+  list-style: none;
+  cursor: pointer;
+  color: var(--mios-subtle);
+}
+.mios-ai-think > summary::-webkit-details-marker {
+  display: none;
+}
+.mios-ai-think > summary::after {
+  content: '▸';
+  margin-inline-start: auto;
+  transition: transform var(--mios-popup-ms) var(--mios-ease);
+}
+.mios-ai-think[open] > summary::after {
+  transform: rotate(90deg);
+}
+.mios-ai-think-now {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+.mios-ai-trace {
+  max-height: calc(var(--mios-bar) * 10);
+  overflow: auto;
+  padding: 0 var(--mios-inset) var(--mios-inset);
+}
+.mios-ai-thought {
+  margin-block: 4px;
+  padding-inline-start: var(--mios-inset);
+  border-inline-start: var(--mios-hairline) solid color-mix(in srgb, var(--mios-fg) 25%, transparent);
+  white-space: pre-wrap;
+  font-style: italic;
+  opacity: 0.85;
+}
+
+/* status indicators: spinning while it runs, success / warning when done */
+.mios-ind {
+  flex: none;
+  display: inline-block;
+  width: calc(var(--mios-control) / 2);
+  height: calc(var(--mios-control) / 2);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.mios-ind.run {
+  border: 1px solid color-mix(in srgb, var(--mios-fg) 30%, transparent);
+  border-top-color: var(--mios-fg);
+  animation: mios-spin calc(var(--mios-popup-ms) * 4) linear infinite;
+}
+.mios-ind.ok {
+  background: var(--mios-success);
+}
+.mios-ind.warn {
+  background: var(--mios-warning);
+}
+@keyframes mios-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* the composer: a card at the foot of the chat, as the Portal's chat bar */
+.mios-ai-composer {
+  flex: none;
+  gap: var(--mios-inset);
+  padding: var(--mios-inset);
+}
+.mios-ai-composer textarea {
+  width: 100%;
+  min-height: calc(var(--mios-bar) * 1.6);
+  max-height: calc(var(--mios-bar) * 6);
+  padding: var(--mios-inset);
+  border: 0;
+  border-radius: var(--mios-corner-inner);
+  background: transparent;
+  color: var(--mios-fg);
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+}
+.mios-ai-composer textarea::placeholder {
+  color: var(--mios-muted);
+  opacity: 1;
+}
+.mios-ai-composer:focus-within {
+  border-color: color-mix(in srgb, var(--mios-cursor) 60%, transparent);
+}
+.mios-ai-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mios-inset);
+}
+.mios-ai-foot {
+  flex: none;
+  text-align: center;
+  color: var(--mios-muted);
+  font-size: 11px;
+}
+
+.mios-ai-settings {
+  flex: none;
+  gap: var(--mios-inset);
+}
+.mios-ai-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mios-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--mios-subtle);
+}
+.mios-field input,
+.mios-term-node {
+  height: var(--mios-bar);
+  padding: 0 var(--mios-gap);
+  border: var(--mios-line);
+  border-radius: var(--mios-corner-control);
+  background: var(--mios-surface);
+  color: var(--mios-fg);
+  font: inherit;
+}
+.mios-field input:read-only {
+  color: var(--mios-muted);
+}
+.mios-ssot-tag {
+  margin-inline-start: var(--mios-inset);
+  color: var(--mios-muted);
+}
+
+/* AI Mode offline / connecting / held by another window: the panel says so, nothing else breaks */
+.mios-ai-offline {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mios-gap);
+  padding: var(--mios-panel-pad);
+  color: var(--mios-subtle);
+  text-align: center;
+  line-height: 1.5;
+}
+.mios-ai-offline > svg {
+  color: var(--mios-muted);
+}
+.mios-ai-offline-title {
+  color: var(--mios-fg);
+  font-size: var(--mios-title-size);
+  font-weight: 600;
+}
+.mios-ai-offline-text {
+  max-width: 34ch;
+}
+.mios-ai-offline-reason {
+  max-width: 36ch;
+  color: var(--mios-muted);
+  font-size: 11px;
+}
+
+/* the KVM terminal tab */
+.mios-term {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mios-inset);
+}
+.mios-term-state {
+  color: var(--mios-subtle);
+}
+.mios-term-state[data-state='open'] {
+  color: color-mix(in srgb, var(--mios-success) 55%, white);
+}
+.mios-term-state[data-state='closed'] {
+  color: color-mix(in srgb, var(--mios-error) 75%, white);
+}
+.mios-term-screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--mios-inset);
+  border: var(--mios-line);
+  border-radius: var(--mios-corner-card);
+  background: color-mix(in srgb, var(--mios-bg) var(--mios-selection-pct), transparent);
+  overflow: hidden;
+}
+.mios-term-screen .xterm {
+  height: 100%;
+}
+.mios-term-screen .xterm-viewport {
+  background: transparent !important;
 }
 
 /* ---------- the HUD: a MiOS glass toolbar ---------- */
 .mios-toolbar {
+  --mios-corner-now: var(--mios-corner-bar);
   height: var(--mios-toolbar-h) !important;
   padding-inline: var(--mios-inset) !important;
   gap: 2px;
   border-radius: var(--mios-corner-bar) !important;
-  background: var(--mios-glass-fill) !important;
-  -webkit-backdrop-filter: var(--mios-backdrop);
-  backdrop-filter: var(--mios-backdrop);
-  border: var(--mios-line);
-  box-shadow: var(--mios-panel-shadow);
-  color: var(--mios-fg);
+}
+/* over the full-window video the HUD is a revealed bar: the fullscreen glass level */
+.mios-shell[data-mode='unpinned'] .mios-toolbar {
+  --mios-glass-pct: var(--mios-fullscreen-pct);
+}
+.mios-toolbar.mios-glass {
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--mios-bg) var(--mios-glass-pct), transparent),
+      color-mix(in srgb, var(--mios-bg) var(--mios-glass-pct), transparent)
+    ),
+    var(--mios-tint) !important;
+}
+.mios-toolbar > * {
+  position: relative;
+  z-index: 2;
 }
 .mios-toolbar .ant-divider-vertical {
   border-inline-start-color: color-mix(in srgb, var(--mios-subtle) 22%, transparent);
@@ -476,20 +1156,26 @@ body.mios-sizing .mios-panel {
   width: 30px;
   height: 30px;
 }
-.mios-shell[data-mode='pinned'] .mios-expand {
-  background: var(--mios-glass-fill);
-  border: var(--mios-line);
-  border-radius: var(--mios-corner-bar);
+.mios-expand {
+  --mios-corner-now: var(--mios-corner-bar);
 }
 
-/* the toolbar's popovers take the same glass */
+/* the toolbar's popovers take the same glass, at the maximized level, on the raised tint */
 .mios-desktop .ant-popover .ant-popover-inner {
-  background: color-mix(in srgb, var(--mios-bg) 82%, transparent);
-  -webkit-backdrop-filter: var(--mios-backdrop);
-  backdrop-filter: var(--mios-backdrop);
-  border: var(--mios-line);
-  border-radius: var(--mios-panel-radius);
-  box-shadow: var(--mios-panel-shadow);
+  --mios-glass-pct: var(--mios-maximized-pct);
+  --mios-corner-now: var(--mios-corner-card);
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--mios-raised) 82%, transparent),
+      color-mix(in srgb, var(--mios-raised) 82%, transparent)
+    ),
+    var(--mios-tint);
+  border-radius: var(--mios-corner-card);
+  animation: mios-open var(--mios-popup-ms) var(--mios-ease) both;
+}
+.mios-desktop .ant-popover .ant-popover-inner > * {
+  position: relative;
+  z-index: 2;
 }
 .mios-desktop .ant-popover [class*='hover:bg-neutral-700']:hover {
   background: var(--mios-hover-fill) !important;
@@ -497,20 +1183,20 @@ body.mios-sizing .mios-panel {
 
 /* ---------- the docked on-screen keyboard ---------- */
 .mios-keyboard-dock {
+  --mios-corner-now: var(--mios-corner-pinned);
   display: flex;
   flex-direction: column;
   align-items: stretch;
   padding: var(--mios-inset) var(--mios-gap) var(--mios-gap);
-  border-radius: var(--mios-corner-pinned);
-  background: var(--mios-glass-fill);
-  -webkit-backdrop-filter: var(--mios-backdrop);
-  backdrop-filter: var(--mios-backdrop);
-  border: var(--mios-line);
-  color: var(--mios-fg);
-  animation: mios-open var(--mios-panel-ms) var(--mios-ease) both;
+  animation: mios-open var(--mios-open-ms) var(--mios-ease) both;
   transform-origin: bottom center;
 }
+.mios-keyboard-dock > * {
+  position: relative;
+  z-index: 2;
+}
 .mios-shell[data-mode='pinned'] > .mios-slot-kbd .mios-keyboard-dock {
+  --mios-glass-pct: var(--mios-tiled-pct);
   margin: var(--mios-pinned-gap);
 }
 .mios-shell[data-mode='unpinned'] > .mios-slot-kbd {
@@ -522,8 +1208,7 @@ body.mios-sizing .mios-panel {
   max-width: calc(100vw - 2 * var(--mios-gap));
 }
 .mios-shell[data-mode='unpinned'] > .mios-slot-kbd .mios-keyboard-dock {
-  border-radius: var(--mios-corner-window);
-  box-shadow: var(--mios-panel-shadow);
+  --mios-corner-now: var(--mios-corner-window);
 }
 
 .mios-keyboard-dock .keyboardContainer {
@@ -561,7 +1246,7 @@ body.mios-sizing .mios-panel {
   border: none;
 }
 
-.mios-shell :is(button, [role='button']):focus-visible {
+.mios-shell :is(button, [role='button'], select, textarea):focus-visible {
   outline: var(--mios-hairline) solid var(--mios-cursor);
   outline-offset: calc(var(--mios-hairline) * -1);
 }
@@ -637,7 +1322,7 @@ body.mios-sizing .mios-panel {
   background: var(--mios-surface);
   border: var(--mios-line);
   color: var(--mios-subtle);
-  font-size: 12px;
+  font-size: var(--mios-font-size);
   line-height: 1.4;
 }
 .mios-note svg {
@@ -723,4 +1408,29 @@ body.mios-sizing .mios-panel {
   gap: var(--mios-inset);
   margin-inline-start: auto;
   font-size: 11px;
+}
+
+/* ONE corner curve: corner_power n is superellipse(log2 n) where the engine draws one (corner-shape);
+   2 is circular, the same as a plain radius */
+@supports (corner-shape: superellipse(2)) {
+  :is(.mios-glass, .mios-card, .mios-ctl, .mios-seg, .mios-tab, .mios-row, .mios-bubble, .mios-chip) {
+    corner-shape: superellipse(var(--mios-corner-k));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mios-panel,
+  .mios-keyboard-dock,
+  .mios-desktop .ant-popover .ant-popover-inner,
+  .mios-ind.run,
+  .mios-dot {
+    animation: none;
+  }
+  .mios-panel,
+  .mios-icon-btn,
+  .mios-row,
+  .mios-tab,
+  .mios-ctl {
+    transition: none;
+  }
 }
