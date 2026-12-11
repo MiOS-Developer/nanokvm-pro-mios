@@ -14,6 +14,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"NanoKVM-Server/proto"
+	"NanoKVM-Server/service/hid"
 )
 
 const (
@@ -305,6 +306,19 @@ func restartUSB(flag int) error {
 		}
 		defer file.Close()
 	}
+
+	// MiOS: usbdev.sh restart removes and recreates the f_hid functions. A
+	// /dev/hidg* handle kept open across that points at freed gadget memory,
+	// and the next HID report oopses the kernel (panic_on_oops reboots the
+	// KVM). Close the handles under the HID lock first, as the HID-mode and
+	// virtual-device paths already do, and reopen them on the new gadget.
+	h := hid.GetHid()
+	h.Lock()
+	h.CloseNoLock()
+	defer func() {
+		h.OpenNoLock()
+		h.Unlock()
+	}()
 
 	cmd := "/dev/shm/kvmapp/scripts/usbdev.sh restart"
 	if err := exec.Command("sh", "-c", cmd).Run(); err != nil {
