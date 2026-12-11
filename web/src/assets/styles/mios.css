@@ -1434,3 +1434,139 @@ body.mios-sizing .mios-panel {
     transition: none;
   }
 }
+
+/* ---------- the auth pages (login, change password): src/pages/auth/mios-auth.tsx ---------- */
+.mios-auth {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: var(--mios-gap);
+  color: var(--mios-fg);
+  font-family: var(--mios-font-family);
+  font-size: var(--mios-font-size);
+  background:
+    radial-gradient(70% 60% at 78% 22%, color-mix(in srgb, var(--mios-cursor) 22%, transparent), transparent 60%),
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--mios-accent) 45%, transparent), transparent 70%),
+    var(--mios-bg);
+}
+.mios-auth-wave {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.mios-auth-sun {
+  fill: var(--mios-cursor);
+  opacity: 0.85;
+}
+.mios-auth-crest-back {
+  fill: var(--mios-accent);
+  opacity: 0.9;
+}
+.mios-auth-crest {
+  fill: var(--mios-accent-bright);
+}
+
+.mios-auth-card {
+  --mios-glass-pct: var(--mios-focused-pct);
+  display: flex;
+  flex-direction: column;
+  gap: var(--mios-gap);
+  width: min(100%, 380px);
+  padding: calc(var(--mios-corner-window) + var(--mios-inset)) var(--mios-corner-window) var(--mios-corner-window);
+  animation: mios-open var(--mios-open-ms) var(--mios-ease) both;
+}
+.mios-auth-card[data-wide='true'] {
+  width: min(100%, 520px);
+}
+/* content above the specular streak and the bevel ring of .mios-glass */
+.mios-auth-card > * {
+  position: relative;
+  z-index: 2;
+}
+
+.mios-auth-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-bottom: var(--mios-gap);
+}
+.mios-wordmark {
+  display: inline-block;
+  font-size: calc(var(--mios-title-size) * 2.5);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--mios-fg);
+  cursor: default;
+  user-select: none;
+  text-shadow: 0 0 calc(var(--mios-edge-width) * 2) color-mix(in srgb, var(--mios-accent-bright) 60%, transparent);
+}
+.mios-auth-sub {
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--mios-subtle);
+}
+.mios-auth-title {
+  margin: 0 0 var(--mios-gap);
+  text-align: center;
+  font-size: var(--mios-title-size);
+  font-weight: 600;
+}
+.mios-auth-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mios-gap);
+}
+.mios-auth-msg {
+  min-height: 1.5em;
+  color: color-mix(in srgb, var(--mios-error) 75%, white);
+}
+.mios-auth-note {
+  font-size: var(--mios-font-size);
+  line-height: 1.6;
+}
+
+/* the form controls in the MiOS language (antd's dark theme underneath) */
+.mios-auth .ant-input-affix-wrapper,
+.mios-auth .ant-input {
+  font-family: var(--mios-font-family);
+  background: var(--mios-surface);
+  border: var(--mios-line);
+  border-radius: var(--mios-corner-control);
+  color: var(--mios-fg);
+}
+.mios-auth .ant-input-affix-wrapper > input.ant-input {
+  background: transparent;
+  border: 0;
+}
+.mios-auth .ant-input-affix-wrapper:hover,
+.mios-auth .ant-input-affix-wrapper-focused {
+  border-color: var(--mios-accent-bright);
+}
+.mios-auth .ant-input-prefix {
+  color: var(--mios-subtle);
+}
+.mios-auth .ant-btn {
+  font-family: var(--mios-font-family);
+  border-radius: var(--mios-corner-control);
+}
+.mios-auth .ant-btn-primary {
+  background: var(--mios-accent-bright);
+  box-shadow: none;
+}
+.mios-auth .ant-btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--mios-accent-bright) 80%, var(--mios-fg));
+}
+.mios-auth .ant-form-item {
+  margin-bottom: var(--mios-gap);
+}
+.mios-auth .ant-form-item-explain-error {
+  color: color-mix(in srgb, var(--mios-error) 75%, white);
+}

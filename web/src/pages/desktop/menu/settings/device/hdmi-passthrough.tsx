@@ -4,6 +4,7 @@ import { CircleAlertIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import * as api from '@/api/vm.ts';
+import { parseHdmiToggle } from '@/lib/mios-firmware.ts';
 
 export const HdmiPassthrough = () => {
   const { t } = useTranslation();
@@ -26,7 +27,7 @@ export const HdmiPassthrough = () => {
           return;
         }
 
-        setIsEnabled(!!rsp.data?.enabled);
+        setIsEnabled(parseHdmiToggle(rsp.data));
       })
       .finally(() => {
         setIsLoading(false);

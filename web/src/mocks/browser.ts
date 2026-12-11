@@ -53,8 +53,10 @@ const t0 = Date.now();
 const assistState = {
   enabled: true,
   active: true,
+  restorePending: false,
   savedEdid: 'nanokvm-pro-2560x1440-60',
   savedLoopout: true,
+  engagedAt: t0 - 60_500,
   log: [
     {
       at: t0 - 95_000,
@@ -109,7 +111,10 @@ export const handlers = [
   http.post('/api/vm/hdmi/assist', async ({ request }) => {
     const body = (await request.json()) as { enabled?: boolean };
     assistState.enabled = !!body?.enabled;
-    if (!assistState.enabled) assistState.active = false;
+    if (!assistState.enabled) {
+      // the server zeroes the saved fields once nothing is saved
+      Object.assign(assistState, { active: false, savedEdid: '', savedLoopout: false, engagedAt: 0 });
+    }
     assistState.log.push({
       at: Date.now(),
       reason: assistState.enabled ? 'enabled' : 'disabled',

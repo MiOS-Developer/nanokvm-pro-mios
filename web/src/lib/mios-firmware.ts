@@ -162,7 +162,10 @@ export type AssistLogEntry = {
 export type AssistState = {
   enabled: boolean;
   active: boolean;
+  // the assist holds a saved EDID / loop-out to restore (it engaged and has not restored yet)
+  saved: boolean;
   savedEdid: string;
+  // null unless `saved`: the server sends savedLoopout false whenever nothing is saved
   savedLoopout: boolean | null;
   log: AssistLogEntry[];
 };
@@ -186,13 +189,59 @@ export function parseAssistState(data: unknown): AssistState {
     .sort((a, b) => b.at - a.at)
     .slice(0, ASSIST_LOG_MAX);
 
+  // The server zeroes the saved fields while nothing is saved (savedEdid "", savedLoopout false,
+  // engagedAt 0), so a saved state exists only while the assist is engaged, a restore is pending,
+  // or it reports when it engaged or which EDID it saved.
+  const active = d.active === true;
+  const savedEdid = typeof d.savedEdid === 'string' ? d.savedEdid : '';
+  const saved = active || d.restorePending === true || toMillis(d.engagedAt) > 0 || savedEdid !== '';
+
   return {
     enabled: d.enabled === true,
-    active: d.active === true,
-    savedEdid: typeof d.savedEdid === 'string' ? d.savedEdid : '',
-    savedLoopout: typeof d.savedLoopout === 'boolean' ? d.savedLoopout : null,
+    active,
+    saved,
+    savedEdid: saved ? savedEdid : '',
+    savedLoopout: saved ? parseOnOff(d.savedLoopout) : null,
     log
   };
+}
+
+// The text of a saved state: "<edid> · loop-out on|off" ('-' for an unknown part), or null when
+// nothing is saved (the row is hidden).
+export function assistSavedText(
+  state: Pick<AssistState, 'saved' | 'savedEdid' | 'savedLoopout'>,
+  words: { loopout: string; on: string; off: string }
+): string | null {
+  if (!state.saved) return null;
+  const loopout = state.savedLoopout === null ? '-' : state.savedLoopout ? words.on : words.off;
+  return `${state.savedEdid || '-'} · ${words.loopout} ${loopout}`;
+}
+
+// ---------- on/off values of the HDMI switches ----------
+
+// One on/off value as the server or the LT6911 driver may spell it: a boolean, 1/0, or the strings
+// "1"/"0", "on"/"off", "true"/"false", "enabled"/"disabled" (any case, surrounding whitespace).
+// /proc/lt6911_info/power reads "on"/"off", while loopout_power is written "1"/"0". null when the
+// value is none of these.
+export function parseOnOff(value: unknown): boolean | null {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return value === 1 ? true : value === 0 ? false : null;
+  if (typeof value !== 'string') return null;
+  const v = value.trim().toLowerCase();
+  if (v === '1' || v === 'on' || v === 'true' || v === 'enabled' || v === 'yes') return true;
+  if (v === '0' || v === 'off' || v === 'false' || v === 'disabled' || v === 'no') return false;
+  return null;
+}
+
+// The data of GET /api/vm/hdmi/passthrough (or /recovery): {enabled}. A raw driver value under
+// `enabled`, `status` or `loopout` is read too, so the switch shows what the receiver reports.
+export function parseHdmiToggle(data: unknown): boolean {
+  const d = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+  for (const key of ['enabled', 'status', 'loopout', 'loopoutOn']) {
+    const v = parseOnOff(d[key]);
+    if (v !== null) return v;
+  }
+  return false;
 }
 
 // HH:MM:SS of a log entry, local time ("--:--:--" when unknown).

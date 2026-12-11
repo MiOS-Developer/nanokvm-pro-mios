@@ -5,7 +5,11 @@ import themeRender from './nanokvm-ai.theme.json';
 // Mocked mode: the MiOS theme render and a scripted MiOS AI Mode (the CUA app behind
 // /api/mios/ai/*), including its Socket.IO long-polling transport, so the AI panel shows a real
 // conversation: an Ask MiOS AI turn, then an Operate run that asks the operator a question.
-// localStorage 'mios-mock-ai' = 'offline' makes every AI Mode route answer 503 (the offline state).
+// localStorage 'mios-mock-ai' = 'offline' makes every AI Mode route answer 503 (the offline state);
+// 'token' answers the old tokened session. By default the session is BRIDGED, as the NanoKVM server
+// answers when the proxy key bridge is set up: {auth: true, token: null, bridged: true}, no ui (the
+// panel then reads the terminal nodes from the app's /mios/ui), and every route refuses a request
+// that carries an X-Auth-Token (the bridge sends none).
 
 // /etc/mios/nanokvm-ai.json as mios-nanokvm-render wrote it (2026-12-11), its theme and ui only (no
 // endpoints, portal hosts or keys). The node unit tests read the same file.
@@ -24,6 +28,11 @@ function mergeDeep(into: Record<string, unknown>, patch: Record<string, unknown>
 }
 
 const offline = () => localStorage.getItem('mios-mock-ai') === 'offline';
+const tokened = () => localStorage.getItem('mios-mock-ai') === 'token';
+// a bridged view never sends the app's token; one that does is a regression
+const tokenLeak = (request: Request) => !tokened() && request.headers.has('X-Auth-Token');
+const leakRefused = () =>
+  HttpResponse.json({ status: 'error', message: 'X-Auth-Token sent to a bridged session' }, { status: 403 });
 const unavailable = () =>
   HttpResponse.json({ status: 'error', message: 'AI Mode is not running' }, { status: 503 });
 
@@ -266,12 +275,36 @@ export const miosAiHandlers = [
     }
   }),
 
+  // the login page's theme (no login): the same render
+  http.get('/api/mios/theme/public', () => {
+    const knob = localStorage.getItem('mios-mock-theme');
+    if (knob === 'fail') return new HttpResponse('upstream down', { status: 500 });
+    return HttpResponse.json(THEME);
+  }),
+
   http.get('/api/mios/ai/session', () => {
     if (offline()) return unavailable();
+    if (tokened()) {
+      return HttpResponse.json({
+        token: 'mocked-ai-token',
+        auth: true,
+        ui: { title: 'MiOS AI Mode', terminal: { transport: 'socket', nodes: ['mios-b550', 'mios-x570'], assets: true } }
+      });
+    }
+    return HttpResponse.json({ code: 0, msg: 'success', data: { auth: true, token: null, bridged: true } });
+  }),
+
+  // the app's UI payload, as cua_webapp.py mios_ui_payload(): terminal at the TOP level
+  http.get('/api/mios/ai/mios/ui', ({ request }) => {
+    if (offline()) return unavailable();
+    if (tokenLeak(request)) return leakRefused();
     return HttpResponse.json({
-      token: 'mocked-ai-token',
-      auth: true,
-      ui: { title: 'MiOS AI Mode', terminal: { transport: 'socket', nodes: ['mios-b550', 'mios-x570'], assets: true } }
+      title: 'MiOS AI Mode',
+      theme: {},
+      ui: {},
+      portal: [],
+      terminal: { transport: 'socket', nodes: ['mios-b550', 'mios-x570'], assets: true },
+      preview_interval_ms: 1000
     });
   }),
 
@@ -280,8 +313,9 @@ export const miosAiHandlers = [
     return HttpResponse.json({ ok: true, service: 'mios-ai-mode', frames_ok: true, frame_age_ms: 640, endpoint_reachable: true });
   }),
 
-  http.get('/api/mios/ai/get_status', () => {
+  http.get('/api/mios/ai/get_status', ({ request }) => {
     if (offline()) return unavailable();
+    if (tokenLeak(request)) return leakRefused();
     return HttpResponse.json({
       status: task.running ? 'running' : 'idle',
       task_running: task.running,
@@ -362,6 +396,7 @@ export const miosAiHandlers = [
   // Socket.IO v5 / Engine.IO v4 long-polling
   http.get('/api/mios/ai/socket.io/', async ({ request }) => {
     if (offline()) return unavailable();
+    if (tokenLeak(request)) return leakRefused();
     const sid = new URL(request.url).searchParams.get('sid');
     if (!sid) {
       queue = [];
@@ -378,6 +413,7 @@ export const miosAiHandlers = [
   }),
   http.post('/api/mios/ai/socket.io/', async ({ request }) => {
     if (offline()) return unavailable();
+    if (tokenLeak(request)) return leakRefused();
     for (const pkt of (await request.text()).split('\x1e')) {
       if (pkt === '40') {
         queue.push('40' + JSON.stringify({ sid: 'mock-sio' }));

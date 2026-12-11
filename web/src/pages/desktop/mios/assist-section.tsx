@@ -4,7 +4,7 @@ import { CircleAlertIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import * as api from '@/api/vm.ts';
-import { AssistState, formatClock, parseAssistState } from '@/lib/mios-firmware.ts';
+import { AssistState, assistSavedText, formatClock, parseAssistState } from '@/lib/mios-firmware.ts';
 import { sectionVisible } from '@/lib/mios-poller.ts';
 
 import { usePolledEndpoint } from './use-polled-endpoint.ts';
@@ -43,12 +43,12 @@ export const AssistSection = () => {
     }
   }
 
-  const loopout =
-    state.savedLoopout === null
-      ? '-'
-      : state.savedLoopout
-        ? t('mios.assist.on')
-        : t('mios.assist.off');
+  // only while the assist holds a saved state to restore (never "- · loop-out off" when idle)
+  const savedText = assistSavedText(state, {
+    loopout: t('mios.assist.loopout'),
+    on: t('mios.assist.on'),
+    off: t('mios.assist.off')
+  });
 
   return (
     <>
@@ -85,11 +85,11 @@ export const AssistSection = () => {
           </div>
         )}
 
-        {(state.savedEdid || state.savedLoopout !== null) && (
+        {savedText !== null && (
           <div className="flex items-center justify-between gap-2">
             <span className="text-neutral-300">{t('mios.assist.saved')}</span>
-            <span className="mios-chip mios-truncate" title={state.savedEdid}>
-              {state.savedEdid || '-'} · {t('mios.assist.loopout')} {loopout}
+            <span className="mios-chip mios-truncate" title={savedText}>
+              {savedText}
             </span>
           </div>
         )}

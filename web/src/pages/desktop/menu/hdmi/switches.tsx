@@ -55,9 +55,10 @@ export const HdmiRecoverySwitch = () => {
   );
 };
 
-export const HdmiPassthroughSwitch = () => {
+// pollMs > 0 keeps the switch in step with loop-out changes made by the capture assist.
+export const HdmiPassthroughSwitch = ({ pollMs = 0 }: { pollMs?: number }) => {
   const { t } = useTranslation();
-  const passthrough = useHdmiToggle('passthrough');
+  const passthrough = useHdmiToggle('passthrough', pollMs);
 
   if (passthrough.supported === false) return null;
 

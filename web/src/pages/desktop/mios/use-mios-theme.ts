@@ -8,11 +8,17 @@ import { applyMiosTheme, MIOS_SSOT_DEFAULTS, MiosTheme, resolveMiosTheme } from 
 // properties on <html>, which src/assets/styles/mios.css reads.
 export const miosThemeAtom = atom<MiosTheme>(MIOS_SSOT_DEFAULTS);
 
-let loaded: Promise<MiosTheme> | null = null;
+// GET /api/mios/theme needs the NanoKVM login; the login page reads /api/mios/theme/public (the same
+// filtered render, served without a login).
+export const MIOS_THEME_URL = '/api/mios/theme';
+export const MIOS_THEME_PUBLIC_URL = '/api/mios/theme/public';
 
-function loadTheme(): Promise<MiosTheme> {
-  if (!loaded) {
-    loaded = fetch('/api/mios/theme', {
+const loaded = new Map<string, Promise<MiosTheme>>();
+
+function loadTheme(url: string): Promise<MiosTheme> {
+  let p = loaded.get(url);
+  if (!p) {
+    p = fetch(url, {
       credentials: 'same-origin',
       cache: 'no-store',
       headers: { Accept: 'application/json' }
@@ -20,8 +26,9 @@ function loadTheme(): Promise<MiosTheme> {
       .then((res) => (res.ok ? res.json() : null))
       .catch(() => null)
       .then((body) => resolveMiosTheme(body));
+    loaded.set(url, p);
   }
-  return loaded;
+  return p;
 }
 
 // hyprglass' frost is a sigma in DEVICE px: a CSS px is devicePixelRatio of them.
@@ -30,13 +37,13 @@ function setDevicePx() {
   document.documentElement.style.setProperty('--mios-device-px', `${1 / dpr}px`);
 }
 
-export function useMiosTheme() {
+export function useMiosTheme(url: string = MIOS_THEME_URL) {
   const [theme, setTheme] = useAtom(miosThemeAtom);
 
   useEffect(() => {
     let live = true;
     setDevicePx();
-    void loadTheme().then((t) => {
+    void loadTheme(url).then((t) => {
       if (!live) return;
       applyMiosTheme(document.documentElement.style, t);
       document.documentElement.dataset.miosTheme = t.source;
@@ -54,7 +61,7 @@ export function useMiosTheme() {
       dprQuery.removeEventListener?.('change', setDevicePx);
       window.removeEventListener('resize', setDevicePx);
     };
-  }, [setTheme]);
+  }, [setTheme, url]);
 
   return theme;
 }

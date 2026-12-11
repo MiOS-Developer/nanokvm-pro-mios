@@ -10,6 +10,9 @@ import { AssistSection } from './assist-section.tsx';
 import { EdidSection } from './edid-section.tsx';
 import { RecoveryStatus } from './recovery-status.tsx';
 
+// loop-out follows the capture assist (off while engaged, restored after), so the switch re-reads it
+const PASSTHROUGH_POLL_MS = 4000;
+
 function statusOf(status: VideoStatus): { key: string; tone: 'ok' | 'warn' | 'error' } {
   switch (status) {
     case VideoStatus.Normal:
@@ -64,7 +67,7 @@ export const SignalPanel = () => {
       <div className="mios-section-title">{t('mios.hdmi.title')}</div>
       <div className="mios-card">
         <HdmiRecoverySwitch />
-        <HdmiPassthroughSwitch />
+        <HdmiPassthroughSwitch pollMs={PASSTHROUGH_POLL_MS} />
         <HdmiCapture />
       </div>
 

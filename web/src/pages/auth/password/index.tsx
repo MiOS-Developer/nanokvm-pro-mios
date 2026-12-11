@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
-import { Button, Card, Form, Input, Typography } from 'antd';
+import { Button, Form, Input, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import * as api from '@/api/auth.ts';
 import { removeToken } from '@/lib/cookie.ts';
 import { Head } from '@/components/head.tsx';
+
+import { MiosAuthFrame } from '../mios-auth.tsx';
 
 export const Password = () => {
   const { t } = useTranslation();
@@ -65,14 +67,10 @@ export const Password = () => {
     <>
       <Head title={t('head.changePassword')} />
 
-      <div className="flex h-screen w-screen flex-col items-center justify-center space-y-5">
-        <h2 className="text-xl font-semibold text-neutral-100">{t('auth.changePassword')}</h2>
+      <MiosAuthFrame wide>
+        <h2 className="mios-auth-title">{t('auth.changePassword')}</h2>
 
-        <Form
-          style={{ minWidth: 300, maxWidth: 500 }}
-          initialValues={{ remember: true }}
-          onFinish={changePassword}
-        >
+        <Form className="mios-auth-form" initialValues={{ remember: true }} onFinish={changePassword}>
           <Form.Item
             name="username"
             rules={[{ required: true, message: t('auth.noEmptyUsername'), min: 1 }]}
@@ -102,7 +100,9 @@ export const Password = () => {
             />
           </Form.Item>
 
-          <span className="text-red-500">{msg}</span>
+          <div className="mios-auth-msg" role="alert">
+            {msg}
+          </div>
           <Form.Item>
             <div className="flex w-full space-x-2">
               <Button type="primary" htmlType="submit" className="w-1/2">
@@ -115,11 +115,11 @@ export const Password = () => {
           </Form.Item>
         </Form>
 
-        <Card>
-          <div className="flex w-[450px] flex-col">
+        <div className="mios-card mios-auth-note">
+          <div className="flex flex-col">
             <div>{t('auth.tips.change1')}</div>
 
-            <ul className="list-outside list-decimal">
+            <ul className="list-outside list-decimal ps-5">
               <li>{t('auth.tips.change2')}</li>
               <li>{t('auth.tips.change3')}</li>
             </ul>
@@ -134,8 +134,8 @@ export const Password = () => {
               </Typography.Link>
             </div>
           </div>
-        </Card>
-      </div>
+        </div>
+      </MiosAuthFrame>
     </>
   );
 };

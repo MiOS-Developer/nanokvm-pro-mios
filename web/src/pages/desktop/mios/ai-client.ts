@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import {
+  aiAuthHeaders,
+  aiSessionRefusal,
   aiUrl,
   AI_BASE,
   AiEvent,
@@ -11,10 +13,15 @@ import {
   initialAiState,
   MiosSocket,
   parseAiSession,
+  pickAiUi,
   reduceAi,
   splitNdjson
 } from '@/lib/mios-ai.ts';
 
+// Auth: the proxy's GET /session says how this view reaches the app. bridged (the NanoKVM server
+// authorizes every proxied request with its own key): no token at all, plain same-origin requests and
+// a long-polling socket without headers. Otherwise the session's token rides as X-Auth-Token.
+//
 // The one AI Mode connection of the page. It lives as long as the desktop view, not the panel: the
 // CUA app stops a running task and frees its single-user slot when its socket goes away, so closing
 // the panel or switching its tab must not drop the socket.
@@ -69,9 +76,7 @@ function dispatch(event: AiEvent) {
 }
 
 function headers(extra?: Record<string, string>): Record<string, string> {
-  const h: Record<string, string> = { Accept: 'application/json', ...extra };
-  if (snap.session?.token) h['X-Auth-Token'] = snap.session.token;
-  return h;
+  return { Accept: 'application/json', ...extra, ...aiAuthHeaders(snap.session) };
 }
 
 class AiHttpError extends Error {
@@ -172,25 +177,47 @@ async function openSession() {
     goOffline(`AI Mode answered HTTP ${res.status}.`);
     return;
   }
-  let session: AiSession | null = null;
+  let body: unknown = null;
   try {
-    session = parseAiSession(await res.json());
+    body = await res.json();
   } catch {
-    session = null;
+    body = null;
   }
+  let session: AiSession | null = parseAiSession(body);
   if (!session) {
-    goOffline('AI Mode gave no usable session.');
+    goOffline(aiSessionRefusal(body) ?? 'AI Mode gave no usable session.');
     return;
   }
+  if (!session.terminal) session = await withAppUi(session);
   set({ session, conn: 'online', reason: '' });
+}
+
+// The terminal nodes and title when the session carries none: the app's own GET /mios/ui (its
+// `terminal` sits at the top level of that payload). Bridged or tokened like every other request;
+// a failure leaves the session as it is (the Terminal tab then says "not configured").
+async function withAppUi(session: AiSession): Promise<AiSession> {
+  if (session.auth && !session.bridged && !session.token) return session;
+  try {
+    const res = await fetch(aiUrl('/mios/ui'), {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { Accept: 'application/json', ...aiAuthHeaders(session) }
+    });
+    if (!res.ok) return session;
+    const payload = (await res.json()) as unknown;
+    const ui = pickAiUi(payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null);
+    return { ...session, terminal: ui.terminal, title: session.title ?? ui.title };
+  } catch {
+    return session;
+  }
 }
 
 function connectSocket() {
   dropSocket();
   const s = createMiosSocket({
+    // long-polling only (a browser sets no headers on a websocket); bridged: no token header at all
     path: `${AI_BASE}/socket.io/`,
-    headers: (): Record<string, string> =>
-      snap.session?.token ? { 'X-Auth-Token': snap.session.token } : {},
+    headers: (): Record<string, string> => aiAuthHeaders(snap.session),
     fetch: (url, init) => fetch(url, { ...init, credentials: 'same-origin', cache: 'no-store' }),
     timeout: (ms) => (typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined)
   });
@@ -211,7 +238,13 @@ function connectSocket() {
     }, 3000);
   });
   s.on('connect_error', () => {
-    dispatch({ type: 'note', text: 'Live updates refused: this view is not the active AI Mode session.', tone: 'warn' });
+    dispatch({
+      type: 'note',
+      text: snap.session?.bridged
+        ? 'Live updates refused: AI Mode did not accept the KVM server bridge.'
+        : 'Live updates refused: this view is not the active AI Mode session.',
+      tone: 'warn'
+    });
   });
   s.on('task_update', (data) => dispatch({ type: 'task_update', data }));
   s.on('mios_agent_activity', (data) => dispatch({ type: 'activity', data }));

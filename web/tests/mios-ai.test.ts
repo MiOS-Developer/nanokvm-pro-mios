@@ -7,12 +7,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  aiAuthHeaders,
+  aiSessionRefusal,
   aiUrl,
   composerAction,
   createMiosSocket,
   decodeSio,
   initialAiState,
   parseAiSession,
+  pickAiUi,
   reduceAi,
   splitNdjson,
   type AiEvent,
@@ -36,14 +39,69 @@ test('parseAiSession: bare or enveloped, token names, a missing token under auth
   assert.deepEqual(parseAiSession({ token: 't1', auth: true, ui: { title: 'X', terminal: { nodes: ['a', 3, 'b'] } } }), {
     token: 't1',
     auth: true,
+    bridged: false,
     terminal: { nodes: ['a', 'b'] },
-    title: 'X'
+    title: 'X',
+    reason: null
   });
   assert.equal(parseAiSession({ code: 0, data: { auth_token: 't2' } })?.token, 't2');
-  assert.deepEqual(parseAiSession({ auth: false }), { token: null, auth: false, terminal: null, title: null });
+  assert.deepEqual(parseAiSession({ auth: false }), {
+    token: null,
+    auth: false,
+    bridged: false,
+    terminal: null,
+    title: null,
+    reason: null
+  });
   assert.equal(parseAiSession({ auth: true }), null);
   assert.equal(parseAiSession(null), null);
   assert.equal(parseAiSession({ token: 't', terminal: { nodes: [] } })?.terminal, null);
+});
+
+test('parseAiSession: a bridged --auth session needs no token and never keeps one', () => {
+  // the NanoKVM server's answer with the proxy key bridge: {code, msg, data: {auth, token: null, bridged}}
+  const bridged = parseAiSession({ code: 0, msg: 'success', data: { auth: true, token: null, bridged: true } });
+  assert.deepEqual(bridged, { token: null, auth: true, bridged: true, terminal: null, title: null, reason: null });
+  // a token next to bridged is dropped: the proxy authorizes, the view sends no X-Auth-Token
+  assert.equal(parseAiSession({ auth: true, token: 'x', bridged: true })?.token, null);
+  // bridged without auth stays bridged (the proxy key is harmless to an app without --auth)
+  assert.equal(parseAiSession({ auth: false, bridged: true })?.bridged, true);
+  // bridged must be the boolean true
+  assert.equal(parseAiSession({ auth: true, token: null, bridged: 'true' }), null);
+});
+
+test('parseAiSession / pickAiUi: terminal under ui (the proxy) or at the top level (the app payload)', () => {
+  const nodes = ['mios-b550', 'mios-x570'];
+  // the proxy nests the app's /mios/ui payload under ui: that payload's own nested ui is SSOT tokens
+  const nested = parseAiSession({ auth: true, bridged: true, ui: { title: 'T', ui: { x: 1 }, terminal: { nodes } } });
+  assert.deepEqual(nested?.terminal, { nodes });
+  assert.equal(nested?.title, 'T');
+  // the render puts terminal at the top level, beside a ui that has none
+  const top = parseAiSession({ auth: true, bridged: true, ui: { accent: '#fff' }, terminal: { nodes }, title: 'Top' });
+  assert.deepEqual(top?.terminal, { nodes });
+  assert.equal(top?.title, 'Top');
+  // ui wins over the top level when both carry one
+  assert.deepEqual(
+    parseAiSession({ auth: false, ui: { terminal: { nodes: ['a'] } }, terminal: { nodes: ['b'] } })?.terminal,
+    { nodes: ['a'] }
+  );
+  // the app payload itself (GET /mios/ui), as cua_webapp.py mios_ui_payload() returns it
+  assert.deepEqual(
+    pickAiUi({ title: 'MiOS AI Mode', theme: {}, ui: {}, portal: [], terminal: { transport: 'socket', nodes, assets: true } }),
+    { terminal: { nodes }, title: 'MiOS AI Mode' }
+  );
+  assert.deepEqual(pickAiUi({ terminal: null }, null), { terminal: null, title: null });
+  assert.deepEqual(pickAiUi({ terminal: { nodes: ['', 3] } }), { terminal: null, title: null });
+});
+
+test('aiSessionRefusal: the reason of an --auth session with no token and no bridge', () => {
+  const reason = 'the AI Mode app (--auth) issues its single-user X-Auth-Token only inside its rendered page';
+  assert.equal(aiSessionRefusal({ code: 0, data: { auth: true, token: null, reason } }), reason);
+  assert.match(aiSessionRefusal({ auth: true }) ?? '', /--auth/);
+  assert.equal(aiSessionRefusal({ code: 0, data: { auth: true, token: null, bridged: true } }), null);
+  assert.equal(aiSessionRefusal({ auth: true, token: 't' }), null);
+  assert.equal(aiSessionRefusal({ auth: false }), null);
+  assert.equal(aiSessionRefusal(null), null);
 });
 
 test('decodeSio: connect, events (with ack ids), other namespaces ignored', () => {
@@ -343,4 +401,67 @@ test('splitNdjson keeps the unfinished tail and skips a broken line', () => {
   const b = splitNdjson(a.rest + 'tent","text":"x"}\nnot json\n\n');
   assert.deepEqual(b.events, [{ t: 'content', text: 'x' }]);
   assert.equal(b.rest, '');
+});
+
+// ---------------------------------------------------------------- the proxy key bridge (negative side)
+
+test('aiAuthHeaders: a bridged session sends no token and never a proxy key', () => {
+  // the NanoKVM server's bridged answer, even with a token smuggled next to bridged
+  for (const raw of [
+    { code: 0, msg: 'success', data: { auth: true, token: null, bridged: true, ui: { title: 'T', terminal: null } } },
+    { auth: true, token: 'leaked', bridged: true }
+  ]) {
+    const session = parseAiSession(raw);
+    assert.ok(session, JSON.stringify(raw));
+    assert.deepEqual(aiAuthHeaders(session), {});
+  }
+  // a tokened session (no bridge) keeps its X-Auth-Token and nothing else
+  assert.deepEqual(aiAuthHeaders(parseAiSession({ auth: true, token: 'tok' })), { 'X-Auth-Token': 'tok' });
+  // a bridged session object that still carries a token (built by hand) sends none either
+  assert.deepEqual(aiAuthHeaders({ token: 'x', bridged: true }), {});
+  // no session, or an app without --auth: nothing
+  assert.deepEqual(aiAuthHeaders(null), {});
+  assert.deepEqual(aiAuthHeaders(parseAiSession({ auth: false })), {});
+  // whatever the session says, the page never produces the proxy's header itself
+  for (const session of [
+    { token: 'x', bridged: false },
+    { token: null, bridged: true },
+    { token: 'x', bridged: true }
+  ]) {
+    assert.ok(!Object.keys(aiAuthHeaders(session)).some((k) => /proxy/i.test(k)));
+  }
+});
+
+test('parseAiSession: an --auth answer the bridge refused is no session (the reason is shown)', () => {
+  // what the server answers when the app does not accept the key: auth, no token, no bridged
+  const refused = {
+    code: 0,
+    msg: 'success',
+    data: { auth: true, token: null, reason: 'the AI Mode app (--auth) did not accept the NanoKVM proxy key' }
+  };
+  assert.equal(parseAiSession(refused), null);
+  assert.match(aiSessionRefusal(refused) ?? '', /proxy key/);
+  // bridged false (explicit) is not a bridge
+  assert.equal(parseAiSession({ auth: true, token: null, bridged: false }), null);
+});
+
+test('socket: a bridged session polls with no auth header at all, nothing secret in a URL', async () => {
+  const session = parseAiSession({ code: 0, data: { auth: true, token: null, bridged: true } });
+  const srv = server(['40{"sid":"n1"}', '2\x1e42["task_update",{"status":"idle"}]']);
+  const s = createMiosSocket({ path: '/api/mios/ai/socket.io/', headers: () => aiAuthHeaders(session), fetch: srv.fetch });
+  let connects = 0;
+  s.on('connect', () => connects++);
+  s.open();
+  for (let i = 0; i < 20; i++) await tick();
+  assert.equal(connects, 1);
+  assert.ok(srv.seen.length >= 3);
+  for (const r of srv.seen) {
+    const names = Object.keys(r.headers).map((k) => k.toLowerCase());
+    assert.ok(!names.includes('x-auth-token'), `token header on ${r.method} ${r.url}`);
+    assert.ok(!names.some((k) => k.includes('proxy')), `proxy header on ${r.method} ${r.url}`);
+    assert.ok(!/token|key|auth/i.test(r.url), `credential-like query in ${r.url}`);
+    assert.ok(r.url.includes('transport=polling') && !r.url.includes('websocket'), r.url);
+  }
+  s.close();
+  srv.release();
 });

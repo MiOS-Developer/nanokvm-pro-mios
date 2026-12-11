@@ -8,6 +8,7 @@ import * as api from '@/api/auth.ts';
 import { existToken, setToken } from '@/lib/cookie.ts';
 import { Head } from '@/components/head.tsx';
 
+import { MiosAuthFrame } from '../mios-auth.tsx';
 import { Tips } from './tips.tsx';
 
 export const Login = () => {
@@ -65,27 +66,15 @@ export const Login = () => {
     <>
       <Head title={t('head.login')} />
 
-      <div className="flex h-screen w-screen flex-col items-center justify-center">
-        <Form
-          style={{ minWidth: 300, maxWidth: 500 }}
-          initialValues={{ remember: true }}
-          onFinish={login}
-        >
-          <div className="flex flex-col items-center justify-center pb-4">
-            <img
-              id="logo"
-              src="/sipeed.ico"
-              alt="Sipeed"
-              onClick={(evt) => {
-                evt.preventDefault();
-                (evt.target as HTMLImageElement).classList.add('animate-spin');
-                setTimeout(() => {
-                  (evt.target as HTMLImageElement).classList.remove('animate-spin');
-                }, 1000);
-              }}
-            />
-          </div>
-
+      <MiosAuthFrame
+        onWordmarkClick={(el) => {
+          el.classList.add('animate-spin');
+          setTimeout(() => {
+            el.classList.remove('animate-spin');
+          }, 1000);
+        }}
+      >
+        <Form className="mios-auth-form" initialValues={{ remember: true }} onFinish={login}>
           <Form.Item
             name="username"
             rules={[{ required: true, message: t('auth.noEmptyUsername'), min: 1 }]}
@@ -104,7 +93,9 @@ export const Login = () => {
             />
           </Form.Item>
 
-          <div className="text-red-500">{msg}</div>
+          <div className="mios-auth-msg" role="alert">
+            {msg}
+          </div>
 
           <Form.Item>
             <Button type="primary" htmlType="submit" className="w-full" loading={isLoading}>
@@ -112,11 +103,11 @@ export const Login = () => {
             </Button>
           </Form.Item>
 
-          <div className="flex justify-end pb-4 text-sm">
+          <div className="flex justify-end text-sm">
             <Tips />
           </div>
         </Form>
-      </div>
+      </MiosAuthFrame>
     </>
   );
 };

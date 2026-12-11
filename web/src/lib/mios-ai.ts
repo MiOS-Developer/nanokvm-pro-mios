@@ -3,13 +3,15 @@
 // proxy at /api/mios/ai/*. Pure logic only (no React, no DOM), so the node unit tests load it.
 //
 // What the panel uses of the CUA app (cua_webapp.py v4.1, the paths after /api/mios/ai):
-//   GET  /session                 the proxy's: {token?, auth?, ui?} (the single-user X-Auth-Token)
+//   GET  /session                 the proxy's: {auth, token, bridged?, reason?, ui?: {title, terminal}}
+//                                 bridged: the proxy authorizes (X-Mios-Proxy-Key), the page sends no token
+//   GET  /mios/ui                 the app's UI payload {title, terminal: {nodes}, ...} (terminal top level)
 //   GET  /get_status              task / owner state after a reload
 //   POST /start_task {task_desc}  POST /pause_task  POST /resume_task {user_input}  POST /reset_task
 //   POST /mios/handoff {owner}    input control between the operator and the agent
 //   POST /mios/ask_stream {...}   Ask MiOS AI: NDJSON events {t: start|status|reasoning|tool_call|content|error|done}
 //   GET  /mios/health             unauthenticated liveness (no token, no frame bytes)
-//   socket.io (EIO 4, long-polling, X-Auth-Token header) at /api/mios/ai/socket.io/:
+//   socket.io (EIO 4, long-polling only; X-Auth-Token header, none when bridged) at /api/mios/ai/socket.io/:
 //     server -> page: task_update, mios_agent_activity, mios_handoff, mios_term_out, mios_term_state
 //     page -> server: mios_term_open {node, cols, rows}, mios_term_in <text>, mios_term_resize, mios_term_close
 // Never: GET / of the app (it issues the single-user token; the proxy's /session does that) and never
@@ -33,38 +35,94 @@ export function aiUrl(path: string) {
 // ---------------------------------------------------------------- session
 
 export type AiSession = {
+  // the app's single-user X-Auth-Token, when the proxy hands one out (never with `bridged`)
   token: string | null;
+  // the app runs with --auth
   auth: boolean;
+  // the NanoKVM server's proxy authorizes every request itself (the proxy key bridge): the panel
+  // sends no token, and the app does not hand this view its single-user slot
+  bridged: boolean;
   terminal: { nodes: string[] } | null;
   title: string | null;
+  // why an --auth session carries no token and no bridge (shown when the panel goes offline)
+  reason: string | null;
 };
 
-// The proxy's session answer. Lenient about the envelope ({code, data} or bare) and the token's name.
-export function parseAiSession(raw: unknown): AiSession | null {
-  if (!raw || typeof raw !== 'object') return null;
-  let body = raw as Record<string, unknown>;
-  if (body.data && typeof body.data === 'object' && !('token' in body) && !('auth' in body)) {
-    body = body.data as Record<string, unknown>;
+type Obj = Record<string, unknown>;
+
+function objOf(v: unknown): Obj | null {
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : null;
+}
+
+// The terminal block of the app's UI payload ({nodes: [...]}). The app's /mios/ui (and the page it
+// renders at /) puts `terminal` at the TOP level of the payload, beside `title`, `theme` and an
+// unrelated nested `ui` (the SSOT ui tokens); the proxy's /session nests that payload under `ui`.
+// Both are read: session.ui.terminal, then session.terminal.
+export function pickAiUi(...sources: (Obj | null)[]): { terminal: { nodes: string[] } | null; title: string | null } {
+  let terminal: { nodes: string[] } | null = null;
+  let title: string | null = null;
+  for (const src of sources) {
+    if (!src) continue;
+    const term = objOf(src.terminal);
+    if (!terminal && term && Array.isArray(term.nodes)) {
+      const nodes = term.nodes.filter((n): n is string => typeof n === 'string' && n !== '');
+      if (nodes.length) terminal = { nodes };
+    }
+    if (!title && typeof src.title === 'string' && src.title) title = src.title;
   }
+  return { terminal, title };
+}
+
+// The proxy's session answer. Lenient about the envelope ({code, data} or bare) and the token's name.
+// A session is usable when the app needs no token (auth false), when it carries a token, or when the
+// proxy bridges the auth (bridged true, token null). An --auth session with neither is no session.
+export function parseAiSession(raw: unknown): AiSession | null {
+  let body = objOf(raw);
+  if (!body) return null;
+  const data = objOf(body.data);
+  if (data && !('token' in body) && !('auth' in body) && !('bridged' in body)) body = data;
+
   const token =
     typeof body.token === 'string' && body.token
       ? body.token
       : typeof body.auth_token === 'string' && body.auth_token
         ? body.auth_token
         : null;
-  const auth = typeof body.auth === 'boolean' ? body.auth : token !== null;
-  if (auth && !token) return null;
+  const bridged = body.bridged === true;
+  const auth = typeof body.auth === 'boolean' ? body.auth : token !== null || bridged;
+  if (auth && !token && !bridged) return null;
 
-  const ui = body.ui && typeof body.ui === 'object' ? (body.ui as Record<string, unknown>) : body;
-  const term = ui.terminal && typeof ui.terminal === 'object' ? (ui.terminal as Record<string, unknown>) : null;
-  const nodes =
-    term && Array.isArray(term.nodes) ? term.nodes.filter((n): n is string => typeof n === 'string') : [];
+  const { terminal, title } = pickAiUi(objOf(body.ui), body);
   return {
-    token,
+    // a bridged session never sends a token: the proxy strips it anyway and authorizes itself
+    token: bridged ? null : token,
     auth,
-    terminal: term && nodes.length ? { nodes } : null,
-    title: typeof ui.title === 'string' && ui.title ? ui.title : null
+    bridged,
+    terminal,
+    title,
+    reason: typeof body.reason === 'string' && body.reason ? body.reason : null
   };
+}
+
+// The auth headers of every request to the app (fetch and the Socket.IO polls): X-Auth-Token only
+// for a tokened, unbridged session. A bridged view sends none (the NanoKVM proxy adds its own key),
+// and the page never sends X-Mios-Proxy-Key itself: the proxy strips a client copy.
+export function aiAuthHeaders(session: Pick<AiSession, 'token' | 'bridged'> | null | undefined): Record<string, string> {
+  return session?.token && !session.bridged ? { 'X-Auth-Token': session.token } : {};
+}
+
+// Why a session answer is not usable (an --auth app the proxy neither bridges nor has a token for).
+export function aiSessionRefusal(raw: unknown): string | null {
+  let body = objOf(raw);
+  if (!body) return null;
+  const data = objOf(body.data);
+  if (data && !('auth' in body)) body = data;
+  if (body.auth === true && body.bridged !== true && !body.token) {
+    return typeof body.reason === 'string' && body.reason
+      ? body.reason
+      : 'AI Mode runs with --auth and the KVM server does not bridge it.';
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------- Socket.IO (EIO 4) over long-polling

@@ -12,8 +12,11 @@ import {
   HOLD_S,
   INTERVAL_MS,
   KEY_COMBOS,
+  assistSavedText,
   parseAssistState,
   parseFirmwareStatus,
+  parseHdmiToggle,
+  parseOnOff,
   parseRecoveryStatus,
   pulsesText,
   remainingSeconds,
@@ -108,10 +111,79 @@ test('assist state: log sorted newest first, capped, bad entries dropped', () =>
   assert.deepEqual(empty, {
     enabled: false,
     active: false,
+    saved: false,
     savedEdid: '',
     savedLoopout: null,
     log: []
   });
+});
+
+const WORDS = { loopout: 'loop-out', on: 'on', off: 'off' };
+
+test('capture assist: no saved state while inactive, so no "- · loop-out off" row', () => {
+  // what the server sends while the assist watches (proto: zeroed saved fields)
+  const idle = parseAssistState({
+    enabled: true,
+    active: false,
+    restorePending: false,
+    savedEdid: '',
+    savedLoopout: false,
+    engagedAt: 0,
+    nextRetryAt: 0,
+    log: []
+  });
+  assert.equal(idle.saved, false);
+  assert.equal(idle.savedLoopout, null);
+  assert.equal(assistSavedText(idle, WORDS), null);
+  // assist off entirely
+  assert.equal(assistSavedText(parseAssistState({ enabled: false, savedLoopout: false }), WORDS), null);
+});
+
+test('capture assist: a saved state shows its EDID and loop-out, true = on', () => {
+  const engaged = parseAssistState({
+    enabled: true,
+    active: true,
+    savedEdid: 'nanokvm-pro-2560x1440-60',
+    savedLoopout: true,
+    engagedAt: 1765450000000
+  });
+  assert.equal(engaged.saved, true);
+  assert.equal(engaged.savedLoopout, true);
+  assert.equal(assistSavedText(engaged, WORDS), 'nanokvm-pro-2560x1440-60 · loop-out on');
+
+  const off = parseAssistState({ enabled: true, active: true, savedEdid: 'x.bin', savedLoopout: false });
+  assert.equal(assistSavedText(off, WORDS), 'x.bin · loop-out off');
+
+  // a pending restore still holds the saved state (the receiver is not back yet)
+  const pending = parseAssistState({ enabled: true, active: false, restorePending: true, savedEdid: '', savedLoopout: true });
+  assert.equal(assistSavedText(pending, WORDS), '- · loop-out on');
+
+  // engaged at a time but the EDID name unknown, and a string loop-out value from the driver
+  const unnamed = parseAssistState({ enabled: true, active: false, engagedAt: 1765450000, savedLoopout: '1' });
+  assert.equal(assistSavedText(unnamed, WORDS), '- · loop-out on');
+
+  // saved but the loop-out value missing or garbage: unknown, not off
+  const unknown = parseAssistState({ enabled: true, active: true, savedEdid: 'x.bin' });
+  assert.equal(assistSavedText(unknown, WORDS), 'x.bin · loop-out -');
+});
+
+test('on/off values: booleans, 1/0, on/off as the LT6911 files spell them', () => {
+  for (const v of [true, 1, '1', 'on', 'ON', ' on\n', 'true', 'enabled', 'yes']) assert.equal(parseOnOff(v), true, String(v));
+  for (const v of [false, 0, '0', 'off', 'Off', '0\n', 'false', 'disabled', 'no']) assert.equal(parseOnOff(v), false, String(v));
+  for (const v of [null, undefined, 2, '', 'maybe', {}, []]) assert.equal(parseOnOff(v), null, String(v));
+});
+
+test('HDMI passthrough GET: enabled as the server or the driver spells it', () => {
+  assert.equal(parseHdmiToggle({ enabled: true }), true);
+  assert.equal(parseHdmiToggle({ enabled: false }), false);
+  assert.equal(parseHdmiToggle({ enabled: '1' }), true);
+  assert.equal(parseHdmiToggle({ enabled: 1 }), true);
+  assert.equal(parseHdmiToggle({ status: 'on' }), true);
+  assert.equal(parseHdmiToggle({ loopout: '1\n' }), true);
+  assert.equal(parseHdmiToggle({ loopoutOn: true }), true);
+  assert.equal(parseHdmiToggle({ enabled: false, loopout: '1' }), false); // enabled wins when it parses
+  assert.equal(parseHdmiToggle(null), false);
+  assert.equal(parseHdmiToggle({}), false);
 });
 
 test('recovery status: null for an enabled-only server, values otherwise', () => {

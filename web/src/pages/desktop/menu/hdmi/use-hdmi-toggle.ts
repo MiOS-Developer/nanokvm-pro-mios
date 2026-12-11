@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios';
 import { PrimitiveAtom, useAtom } from 'jotai';
 
 import * as api from '@/api/vm.ts';
+import { parseHdmiToggle } from '@/lib/mios-firmware.ts';
 import { hdmiPassthroughAtom, hdmiRecoveryAtom, HdmiToggleState } from '@/jotai/hdmi.ts';
 
 type Response = Awaited<ReturnType<typeof api.getHdmiPassthrough>>;
@@ -28,6 +29,8 @@ const endpoints: Record<'recovery' | 'passthrough', Endpoint> = {
 
 // one request in flight per endpoint, shared by every component that shows the toggle
 const pending = new Map<string, Promise<void>>();
+// toggles started per endpoint: a background re-read that began before the latest toggle is stale
+const toggles: Record<'recovery' | 'passthrough', number> = { recovery: 0, passthrough: 0 };
 
 function isNotFound(err: unknown) {
   return isAxiosError(err) && err.response?.status === 404;
@@ -35,7 +38,9 @@ function isNotFound(err: unknown) {
 
 // A HDMI switch shared by the HUD and the side panel. A 404 marks the endpoint unsupported (the
 // caller hides the switch); any other error leaves it shown with its last known state.
-export function useHdmiToggle(kind: 'recovery' | 'passthrough') {
+// pollMs > 0 re-reads the state while mounted: the capture assist switches loop-out by itself
+// (off while engaged, the saved value on restore), so a value read once goes stale.
+export function useHdmiToggle(kind: 'recovery' | 'passthrough', pollMs = 0) {
   const endpoint = endpoints[kind];
   const [state, setState] = useAtom(endpoint.atom);
 
@@ -53,7 +58,7 @@ export function useHdmiToggle(kind: 'recovery' | 'passthrough') {
           setState((s) => ({ ...s, supported: true, loading: false }));
           return;
         }
-        setState({ supported: true, enabled: !!rsp.data?.enabled, loading: false });
+        setState({ supported: true, enabled: parseHdmiToggle(rsp.data), loading: false });
       })
       .catch((err) => {
         setState((s) => ({
@@ -78,9 +83,44 @@ export function useHdmiToggle(kind: 'recovery' | 'passthrough') {
     refresh();
   }, [state.supported, refresh]);
 
+  // A background re-read: no loading state (the switch would show its spinner every pollMs), and
+  // its answer is dropped when a toggle started after it or is still in flight, so a GET that read
+  // the old value never overwrites the operator's choice.
+  const poll = useCallback(() => {
+    if (pending.get(kind)) return;
+    const startedAt = toggles[kind];
+    const request = endpoint
+      .get()
+      .then((rsp) => {
+        if (rsp.code !== 0 || toggles[kind] !== startedAt) return;
+        const enabled = parseHdmiToggle(rsp.data);
+        setState((s) => (s.loading || toggles[kind] !== startedAt ? s : { ...s, supported: true, enabled }));
+      })
+      .catch((err) => {
+        if (isNotFound(err)) setState((s) => ({ ...s, supported: false }));
+      })
+      .finally(() => {
+        pending.delete(kind);
+      });
+    pending.set(kind, request);
+  }, [kind, endpoint, setState]);
+
+  const loadingRef = useRef(state.loading);
+  useEffect(() => {
+    loadingRef.current = state.loading;
+  }, [state.loading]);
+  useEffect(() => {
+    if (!pollMs || state.supported === false) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden && !loadingRef.current) poll();
+    }, pollMs);
+    return () => window.clearInterval(timer);
+  }, [pollMs, state.supported, poll]);
+
   const toggle = useCallback(() => {
     if (state.loading) return;
     const next = !state.enabled;
+    toggles[kind] += 1;
 
     setState((s) => ({ ...s, loading: true }));
 
@@ -101,7 +141,7 @@ export function useHdmiToggle(kind: 'recovery' | 'passthrough') {
           loading: false
         }));
       });
-  }, [state.enabled, state.loading, endpoint, setState]);
+  }, [kind, state.enabled, state.loading, endpoint, setState]);
 
   return { ...state, refresh, toggle };
 }
