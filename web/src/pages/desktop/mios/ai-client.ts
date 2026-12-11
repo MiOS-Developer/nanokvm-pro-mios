@@ -50,6 +50,8 @@ export type AiSnapshot = {
   queued: { text: string; withScreen: boolean }[];
   // tool-access mode and effort (GET/POST /mios/access); null until loaded
   access: { access: AiAccess; effort: AiEffort; maxRounds: number } | null;
+  // AI Mode's Portal device login on svc:ai (GET /mios/signin): with it MiOS AI routes over every Blade and Node
+  signin: { service: string; signedIn: boolean; number: string; answering: string } | null;
   ai: AiState;
   term: TermState;
 };
@@ -65,6 +67,7 @@ let snap: AiSnapshot = {
   asking: false,
   queued: [],
   access: null,
+  signin: null,
   ai: initialAiState,
   term: { state: 'off', reason: '' }
 };
@@ -171,6 +174,24 @@ async function streamAsk(body: Record<string, unknown>) {
       if (next) void miosAi.ask(next.text, next.withScreen);
     }
   }
+}
+
+function setSigninSnap(r: Record<string, unknown>) {
+  if (typeof r.service !== 'string') return;
+  set({
+    signin: {
+      service: r.service,
+      signedIn: r.signed_in === true,
+      number: typeof r.number === 'string' ? r.number : '',
+      answering: typeof r.answering === 'string' ? r.answering : ''
+    }
+  });
+}
+
+let signinTimer: number | null = null;
+function stopSigninPoll() {
+  if (signinTimer !== null) window.clearInterval(signinTimer);
+  signinTimer = null;
 }
 
 function setAccessSnap(r: Record<string, unknown>) {
@@ -425,6 +446,44 @@ export const miosAi = {
       if (a) dispatch({ type: 'note', text: `Access: ${a.access} · effort: ${a.effort} (up to ${a.maxRounds} rounds)`, tone: 'info' });
     } catch (e) {
       fail('Access change failed', e);
+    }
+  },
+  async loadSignin() {
+    try {
+      setSigninSnap(await json('/mios/signin'));
+    } catch {
+      /* older AI Mode: no device sign-in */
+    }
+  },
+  // Ask svc:ai for a device number, then look every 3 s until the operator entered it in the Portal (or it expired).
+  async startSignin() {
+    try {
+      const r = await json('/mios/signin/start', {});
+      const number = typeof r.number === 'string' ? r.number : '';
+      if (snap.signin) set({ signin: { ...snap.signin, number } });
+      stopSigninPoll();
+      signinTimer = window.setInterval(async () => {
+        try {
+          const p = await json('/mios/signin/poll');
+          if (p.state === 'waiting') return;
+          stopSigninPoll();
+          await miosAi.loadSignin();
+          if (p.state === 'signed_in') dispatch({ type: 'note', text: 'Signed in to MiOS AI: every Blade and Node now serves AI Mode.', tone: 'info' });
+          else dispatch({ type: 'note', text: 'The sign-in number expired. Start again.', tone: 'warn' });
+        } catch {
+          /* look again next tick */
+        }
+      }, 3000);
+    } catch (e) {
+      fail('MiOS AI sign-in failed', e);
+    }
+  },
+  async signOut() {
+    stopSigninPoll();
+    try {
+      await json('/mios/signin/logout', {});
+    } finally {
+      await miosAi.loadSignin();
     }
   },
   note(text: string, tone: 'info' | 'warn' | 'error' = 'info') {

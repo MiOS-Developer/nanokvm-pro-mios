@@ -341,6 +341,11 @@ export const AiPanel = () => {
     if (ai.conn === 'online' && !ai.access) void miosAi.loadAccess();
   }, [ai.conn, ai.access]);
 
+  // the Portal device login that puts every Blade and Node behind MiOS AI
+  useEffect(() => {
+    if (ai.conn === 'online' && !ai.signin) void miosAi.loadSignin();
+  }, [ai.conn, ai.signin]);
+
   // keep the newest message and streaming thinking in view, unless the reader scrolled up
   const stuck = useRef(true);
   useEffect(() => {
@@ -511,6 +516,30 @@ export const AiPanel = () => {
                 </option>
               ))}
             </select>
+          </div>
+        )}
+        {ai.signin?.service && (
+          <div className="mios-ai-row mios-ai-signin" title={t('mios.ai.signinHint')}>
+            {ai.signin.signedIn ? (
+              <>
+                <span className="mios-dot" data-tone="ok" />
+                <span>{t('mios.ai.signedIn')}</span>
+                <button type="button" className="mios-link" onClick={() => void miosAi.signOut()}>
+                  {t('mios.ai.signOut')}
+                </button>
+              </>
+            ) : ai.signin.number ? (
+              <span role="status">
+                {t('mios.ai.signinNumber', { number: `${ai.signin.number.slice(0, 3)} ${ai.signin.number.slice(3)}` })}
+              </span>
+            ) : (
+              <>
+                <span>{t('mios.ai.signedOut')}</span>
+                <button type="button" className="mios-link" onClick={() => void miosAi.startSignin()}>
+                  {t('mios.ai.signIn')}
+                </button>
+              </>
+            )}
           </div>
         )}
         <div className="mios-ai-row">

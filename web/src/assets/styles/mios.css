@@ -573,6 +573,22 @@ body.mios-sizing .mios-panel {
 .mios-dot[data-tone='off'] {
   background: var(--mios-error);
 }
+.mios-dot[data-tone='ok'] {
+  background: var(--mios-success);
+}
+/* a text button inside a row (sign in / sign out) */
+.mios-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--mios-accent-bright);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.mios-ai-signin {
+  color: var(--mios-muted);
+}
 @keyframes mios-pulse {
   to {
     opacity: 0.35;
