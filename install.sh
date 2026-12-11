@@ -27,12 +27,13 @@ install)
   tmp=$(mktemp -d); tar xzf "$HERE/web-dist.tar.gz" -C "$tmp"
   install -m 0755 "$HERE/NanoKVM-Server" "$APP/NanoKVM-Server.new" && mv -f "$APP/NanoKVM-Server.new" "$APP/NanoKVM-Server"
   rm -rf "$APP/web.new" && cp -a "$tmp/dist" "$APP/web.new" && rm -rf "$APP/web" && mv "$APP/web.new" "$APP/web"; rm -rf "$tmp"
+  sync; sleep 2; echo "swapped+synced; restarting (a watchdog reset here still boots the new build)"
   systemctl restart nanokvm.service; sleep 8; systemctl is-active nanokvm.service
   curl -sk -o /dev/null -w 'api/vm/hdmi/recovery HTTP %{http_code}\n' https://127.0.0.1/api/vm/hdmi/recovery || true
   ;;
 rollback)
   bk=$(ls -1d "$BK_ROOT"/*/ | tail -1); echo "restoring $bk"
-  cp -a "$bk/NanoKVM-Server" "$APP/NanoKVM-Server"; [ -d "$bk/web" ] && { rm -rf "$APP/web"; cp -a "$bk/web" "$APP/web"; }
+  cp -a "$bk/NanoKVM-Server" "$APP/NanoKVM-Server"; [ -d "$bk/web" ] && { rm -rf "$APP/web"; cp -a "$bk/web" "$APP/web"; }; sync
   systemctl restart nanokvm.service; sleep 8; systemctl is-active nanokvm.service ;;
 *) echo "usage: $0 check|install|rollback"; exit 2 ;;
 esac
