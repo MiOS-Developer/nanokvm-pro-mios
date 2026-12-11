@@ -981,7 +981,26 @@ export const SLASH_HELP =
   '/run, /always, /deny [why] (the waiting tool call) · /pause · /tools [word] · ' +
   'any other /command (a MiOS goal, loop, task or skill) is run by the agent with MiOS tools.';
 
-// The task an unknown /command becomes.
+// The task an unknown /command becomes. MiOS-MCP has no goal/task/skill registry
+// yet, so the common commands name the tools that carry them today.
+const COMMAND_TOOLS: Record<string, string> = {
+  task: 'mios.schedule (one-off)',
+  loop: 'mios.schedule (recurring)',
+  schedule: 'mios.schedule',
+  goal: 'mios.delegate_subtask_to_peer_agent or mios.agent_route',
+  delegate: 'mios.delegate_subtask_to_peer_agent',
+  skill: 'mios.run_named_os_recipe or a mios.mios_recipe__<name> tool',
+  recipe: 'mios.run_named_os_recipe or a mios.mios_recipe__<name> tool',
+  remember: 'mios.remember',
+  recall: 'mios.recall or mios.knowledge_search',
+  agents: 'mios.mios_agent_list',
+  workflow: 'mios.mios_tmux_nested_workflow'
+};
+
 export function agentCommandTask(command: string): string {
-  return `Run the MiOS command ${command} using the MiOS tools (tools mios ${command.slice(1).split(/\s+/)[0]} to find it), then report the result.`;
+  const name = command.slice(1).split(/\s+/)[0].toLowerCase();
+  const via = COMMAND_TOOLS[name];
+  return via
+    ? `Run the MiOS command ${command} with ${via}, then report the result.`
+    : `Run the MiOS command ${command} using the MiOS tools (find it first: tools mios ${name}), then report the result.`;
 }

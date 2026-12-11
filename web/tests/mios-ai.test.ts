@@ -540,3 +540,9 @@ test('the waiting call survives the engine\'s repeated "paused" updates and come
   s = reduceAi(s, { type: 'status', data: { status: 'running', engine: { confirm: null } } });
   assert.equal(s.confirm, null);
 });
+
+test('MiOS /commands name the MiOS-MCP tools that carry them', () => {
+  assert.match(agentCommandTask('/loop 5m check disk'), /mios\.schedule \(recurring\)/);
+  assert.match(agentCommandTask('/skill disk_usage'), /run_named_os_recipe/);
+  assert.match(agentCommandTask('/frobnicate'), /tools mios frobnicate/);
+});
