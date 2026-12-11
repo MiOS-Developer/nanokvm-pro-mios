@@ -1,4 +1,4 @@
-import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, KeyboardEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import {
   CloudOffIcon,
@@ -65,9 +65,9 @@ const Item = ({ item, onOperate }: { item: AiItem; onOperate: (task: string) => 
               <span className="mios-ind ok" aria-hidden="true" />
               <span>{t('mios.ai.thinking')}</span>
             </summary>
-            <div className="mios-ai-trace">
+            <FollowBox className="mios-ai-trace" follow={item.thinking}>
               <div className="mios-ai-thought">{item.thinking}</div>
-            </div>
+            </FollowBox>
           </details>
         )}
         <ToolsUsed tools={item.tools} open={!item.finished} />
@@ -121,7 +121,7 @@ const Item = ({ item, onOperate }: { item: AiItem; onOperate: (task: string) => 
             </span>
             {live && <span className="mios-ai-think-now">{live.label}</span>}
           </summary>
-          <div className="mios-ai-trace">
+          <FollowBox className="mios-ai-trace" follow={item.reasoning.length + item.steps.length}>
             {item.reasoning && <div className="mios-ai-thought">{item.reasoning}</div>}
             {item.steps.length > 0 && (
               <ol className="mios-ai-steps">
@@ -130,7 +130,7 @@ const Item = ({ item, onOperate }: { item: AiItem; onOperate: (task: string) => 
                 ))}
               </ol>
             )}
-          </div>
+          </FollowBox>
         </details>
       )}
       <ToolsUsed tools={item.tools} open={!item.finished || !!item.confirm} />
@@ -150,6 +150,29 @@ const Item = ({ item, onOperate }: { item: AiItem; onOperate: (task: string) => 
         </div>
       )}
     </section>
+  );
+};
+
+// A scrolling box that follows its newest content (streaming thinking) by default,
+// and stops following while the reader has scrolled up in it.
+const FollowBox = ({ className, follow, children }: { className: string; follow: unknown; children: ReactNode }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const stuck = useRef(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && stuck.current) el.scrollTop = el.scrollHeight;
+  }, [follow]);
+  return (
+    <div
+      ref={ref}
+      className={className}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+      }}
+    >
+      {children}
+    </div>
   );
 };
 
@@ -318,10 +341,11 @@ export const AiPanel = () => {
     if (ai.conn === 'online' && !ai.access) void miosAi.loadAccess();
   }, [ai.conn, ai.access]);
 
-  // keep the newest message in view
+  // keep the newest message and streaming thinking in view, unless the reader scrolled up
+  const stuck = useRef(true);
   useEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el && stuck.current) el.scrollTop = el.scrollHeight;
   }, [state.items]);
 
   if (ai.conn !== 'online') {
@@ -506,7 +530,13 @@ export const AiPanel = () => {
 
       {showSettings && <AiSettings onClose={() => setShowSettings(false)} />}
 
-      <div ref={listRef} className="mios-ai-list" aria-live="polite" aria-label={t('mios.ai.conversation')}>
+      <div
+        ref={listRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+        }}
+        className="mios-ai-list" aria-live="polite" aria-label={t('mios.ai.conversation')}>
         {state.items.length === 0 && (
           <div className="mios-ai-empty">
             <SparklesIcon size={20} />
