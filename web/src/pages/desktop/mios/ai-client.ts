@@ -19,7 +19,8 @@ import {
   parseAiSession,
   pickAiUi,
   reduceAi,
-  splitNdjson
+  splitNdjson,
+  waitingAsk
 } from '@/lib/mios-ai.ts';
 
 // Auth: the proxy's GET /session says how this view reaches the app. bridged (the NanoKVM server
@@ -124,6 +125,52 @@ async function request(path: string, init: Parameters<typeof fetch>[1] = {}, ret
     throw new AiHttpError(res.status, 'AI Mode offline');
   }
   return res;
+}
+
+// One Ask stream (a new turn or a resumed one) into the newest Ask turn, then the next queued question.
+async function streamAsk(body: Record<string, unknown>) {
+  let failed = false;
+  try {
+    const res = await request('/mios/ask_stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok || !res.body) {
+      let msg = `HTTP ${res.status}`;
+      try {
+        msg = ((await res.json()) as { message?: string }).message ?? msg;
+      } catch {
+        /* no body */
+      }
+      throw new Error(msg);
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const { events, rest } = splitNdjson(buf);
+      buf = rest;
+      for (const ev of events) {
+        if ((ev as { t?: string }).t === 'error') failed = true;
+        dispatch({ type: 'ask', ev });
+      }
+    }
+  } catch (e) {
+    failed = true;
+    dispatch({ type: 'ask', ev: { t: 'error', text: 'MiOS AI: ' + String((e as Error)?.message ?? e) } });
+  } finally {
+    dispatch({ type: 'ask-end', failed, at: Date.now() });
+    set({ asking: false });
+    if (!waitingAsk(snap.ai)) {
+      const [next, ...rest] = snap.queued;
+      set({ queued: rest });
+      if (next) void miosAi.ask(next.text, next.withScreen);
+    }
+  }
 }
 
 function setAccessSnap(r: Record<string, unknown>) {
@@ -410,7 +457,7 @@ export const miosAi = {
   async ask(prompt: string, withScreen: boolean) {
     const text = prompt.trim();
     if (!text) return;
-    if (snap.asking) {
+    if (snap.asking || waitingAsk(snap.ai)) {
       set({ queued: [...snap.queued, { text, withScreen }] });
       return;
     }
@@ -425,45 +472,14 @@ export const miosAi = {
       .slice(-12);
     set({ asking: true });
     dispatch({ type: 'ask-start', text, at: Date.now() });
-    let failed = false;
-    try {
-      const res = await request('/mios/ask_stream', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: text, history, with_screen: withScreen })
-      });
-      if (!res.ok || !res.body) {
-        let msg = `HTTP ${res.status}`;
-        try {
-          msg = ((await res.json()) as { message?: string }).message ?? msg;
-        } catch {
-          /* no body */
-        }
-        throw new Error(msg);
-      }
-      const reader = res.body.getReader();
-      const dec = new TextDecoder();
-      let buf = '';
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const { events, rest } = splitNdjson(buf);
-        buf = rest;
-        for (const ev of events) {
-          if ((ev as { t?: string }).t === 'error') failed = true;
-          dispatch({ type: 'ask', ev });
-        }
-      }
-    } catch (e) {
-      failed = true;
-      dispatch({ type: 'ask', ev: { t: 'error', text: 'MiOS AI: ' + String((e as Error)?.message ?? e) } });
-    } finally {
-      dispatch({ type: 'ask-end', failed, at: Date.now() });
-      const [next, ...rest] = snap.queued;
-      set({ asking: false, queued: rest });
-      if (next) void miosAi.ask(next.text, next.withScreen);
-    }
+    await streamAsk({ prompt: text, history, with_screen: withScreen });
+  },
+  // answer the Ask turn's waiting tool call: '' or 'yes' = Run once, 'always', or anything else = deny
+  async askResume(id: string, answer: string) {
+    if (snap.asking) return;
+    set({ asking: true });
+    dispatch({ type: 'ask-resume', id, answer });
+    await streamAsk({ resume: id, answer });
   },
   // GET / POST /settings (the app's own settings; keys the SSOT sets come back in ssot_locked)
   getSettings() {

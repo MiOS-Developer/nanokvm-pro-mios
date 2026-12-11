@@ -44,6 +44,8 @@ const en = {
         round: 'round {{round}} of {{max}}',
         queued: '{{count}} more queued',
         runOnce: 'Run',
+        deny: 'Deny',
+        allowTool: 'Allow MiOS AI to run',
         toolsUsed: 'Tools used: {{count}}',
         toolState: { ok: 'done', waiting: 'waiting for you', refused: 'refused', failed: 'failed' },
         always: 'Always',

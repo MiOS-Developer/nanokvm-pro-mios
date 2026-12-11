@@ -13,6 +13,7 @@ import {
   agentCommandTask,
   composerAction,
   parseSlash,
+  waitingAsk,
   createMiosSocket,
   decodeSio,
   initialAiState,
@@ -508,4 +509,21 @@ test('a waiting tool call: confirm is shown, Resume can answer with nothing type
   assert.ok(run.kind === 'run' && run.thinking === 'Listing first.' && run.tools?.length === 1 && run.tools[0].state === 'waiting');
   s = reduceAi(s, { type: 'resumed', text: '' });
   assert.equal(s.confirm, null);
+});
+
+test('Ask MiOS AI: tools used, a waiting call keeps the turn open, Run resumes it', () => {
+  let s = reduceAi(initialAiState, { type: 'ask-start', text: 'uptime?', at: 1 });
+  s = reduceAi(s, { type: 'ask', ev: { t: 'tool', name: 'mios.run_bash', args: '{"cmd": "uptime"}', state: 'waiting', result: '' } });
+  s = reduceAi(s, { type: 'ask', ev: { t: 'confirm', id: 'p1', call: 'mios.run_bash {"cmd": "uptime"}' } });
+  s = reduceAi(s, { type: 'ask-end', failed: false, at: 2 });
+  let turn = s.items[s.items.length - 1];
+  assert.ok(turn.kind === 'ask' && !turn.finished && turn.tools?.length === 1);
+  assert.deepEqual(waitingAsk(s), { id: 'p1', call: 'mios.run_bash {"cmd": "uptime"}' });
+  s = reduceAi(s, { type: 'ask-resume', id: 'p1', answer: '' });
+  assert.equal(waitingAsk(s), null);
+  s = reduceAi(s, { type: 'ask', ev: { t: 'tool', name: 'mios.run_bash', args: '', state: 'ok', result: 'up 3 days' } });
+  s = reduceAi(s, { type: 'ask', ev: { t: 'content', text: 'Up 3 days.' } });
+  s = reduceAi(s, { type: 'ask-end', failed: false, at: 3 });
+  turn = s.items[s.items.length - 1];
+  assert.ok(turn.kind === 'ask' && turn.finished && turn.answer === 'Up 3 days.' && turn.tools?.length === 2);
 });

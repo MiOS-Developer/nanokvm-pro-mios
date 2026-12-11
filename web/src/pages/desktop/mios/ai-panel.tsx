@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 
 import { miosAiModeAtom, miosAiScreenAtom } from '@/jotai/layout.ts';
 
-import { agentCommandTask, AI_ACCESS, AI_EFFORT, AiAccess, AiEffort, AiItem, AiStep, composerAction, parseSlash, SLASH_HELP } from '@/lib/mios-ai.ts';
+import { agentCommandTask, AI_ACCESS, AI_EFFORT, AiAccess, AiEffort, AiItem, AiStep, AiToolUse, composerAction, parseSlash, SLASH_HELP, waitingAsk } from '@/lib/mios-ai.ts';
 
 import { miosAi, useMiosAi } from './ai-client.ts';
 
@@ -70,28 +70,7 @@ const Item = ({ item, onOperate }: { item: AiItem; onOperate: (task: string) => 
             </div>
           </details>
         )}
-        {item.tools && item.tools.length > 0 && (
-          <details className="mios-ai-think" open={!item.finished}>
-            <summary>
-              <span className="mios-ind ok" aria-hidden="true" />
-              <span>{t('mios.ai.toolsUsed', { count: item.tools.length })}</span>
-            </summary>
-            <ol className="mios-ai-steps">
-              {item.tools.map((u, i) => (
-                <li key={i} className="mios-ai-step">
-                  <span className={clsx('mios-ind', u.state === 'ok' ? 'ok' : u.state === 'waiting' ? 'run' : 'warn')} aria-hidden="true" />
-                  <details className="mios-ai-tool">
-                    <summary>
-                      <code>{u.name}</code> {u.args && <span className="mios-ai-tool-args">{u.args}</span>} ·{' '}
-                      {t(`mios.ai.toolState.${u.state}`)}
-                    </summary>
-                    {u.result && <pre className="mios-ai-tool-result">{u.result}</pre>}
-                  </details>
-                </li>
-              ))}
-            </ol>
-          </details>
-        )}
+        <ToolsUsed tools={item.tools} open={!item.finished} />
         {item.thoughts.length > 0 && (
           <ul className="mios-ai-thoughts">
             {item.thoughts.map((x, i) => (
@@ -154,6 +133,8 @@ const Item = ({ item, onOperate }: { item: AiItem; onOperate: (task: string) => 
           </div>
         </details>
       )}
+      <ToolsUsed tools={item.tools} open={!item.finished || !!item.confirm} />
+      {item.confirm && <AskConfirm confirm={item.confirm} />}
       {prose && <div className="mios-ai-answer">{prose}</div>}
       {item.finished && !item.failed && !item.answer && <div className="mios-ai-answer">{t('mios.ai.noAnswer')}</div>}
       {item.model && (
@@ -169,6 +150,55 @@ const Item = ({ item, onOperate }: { item: AiItem; onOperate: (task: string) => 
         </div>
       )}
     </section>
+  );
+};
+
+// MCP tools a turn used: name, arguments, outcome; the result opens on click
+const ToolsUsed = ({ tools, open }: { tools?: AiToolUse[]; open: boolean }) => {
+  const { t } = useTranslation();
+  if (!tools || tools.length === 0) return null;
+  return (
+    <details className="mios-ai-think" open={open}>
+      <summary>
+        <span className="mios-ind ok" aria-hidden="true" />
+        <span>{t('mios.ai.toolsUsed', { count: tools.length })}</span>
+      </summary>
+      <ol className="mios-ai-steps">
+        {tools.map((u, i) => (
+          <li key={i} className="mios-ai-step">
+            <span className={clsx('mios-ind', u.state === 'ok' ? 'ok' : u.state === 'waiting' ? 'run' : 'warn')} aria-hidden="true" />
+            <details className="mios-ai-tool">
+              <summary>
+                <code>{u.name}</code> {u.args && <span className="mios-ai-tool-args">{u.args}</span>} ·{' '}
+                {t(`mios.ai.toolState.${u.state}`)}
+              </summary>
+              {u.result && <pre className="mios-ai-tool-result">{u.result}</pre>}
+            </details>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+};
+
+// An Ask turn's tool call waiting for the operator: Run once, Always (this tool, this turn), or Deny
+const AskConfirm = ({ confirm }: { confirm: { id: string; call: string } }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="mios-ai-question">
+      <strong>{t('mios.ai.allowTool')}</strong> <code>{confirm.call}</code>
+      <div className="mios-ai-bar">
+        <button type="button" className="mios-ctl mios-ctl-primary" onClick={() => void miosAi.askResume(confirm.id, 'yes')}>
+          <PlayIcon size={12} /> {t('mios.ai.runOnce')}
+        </button>
+        <button type="button" className="mios-ctl mios-ctl-outline" title={t('mios.ai.alwaysHint')} onClick={() => void miosAi.askResume(confirm.id, 'always')}>
+          {t('mios.ai.always')}
+        </button>
+        <button type="button" className="mios-ctl mios-ctl-outline mios-ctl-warn" onClick={() => void miosAi.askResume(confirm.id, 'no')}>
+          {t('mios.ai.deny')}
+        </button>
+      </div>
+    </div>
   );
 };
 
@@ -311,14 +341,17 @@ export const AiPanel = () => {
         break;
       case 'run':
         if (state.confirm) void miosAi.resume('yes');
+        else if (waitingAsk(state)) void miosAi.askResume(waitingAsk(state)!.id, 'yes');
         else miosAi.note('Nothing is waiting to run.', 'warn');
         break;
       case 'always':
         if (state.confirm) void miosAi.resume('always');
+        else if (waitingAsk(state)) void miosAi.askResume(waitingAsk(state)!.id, 'always');
         else miosAi.note('Nothing is waiting to run.', 'warn');
         break;
       case 'deny':
         if (state.confirm) void miosAi.resume(c.text ? `no, ${c.text}` : 'no');
+        else if (waitingAsk(state)) void miosAi.askResume(waitingAsk(state)!.id, c.text ? `no, ${c.text}` : 'no');
         else miosAi.note('Nothing is waiting to run.', 'warn');
         break;
       case 'pause':
@@ -326,6 +359,7 @@ export const AiPanel = () => {
         break;
       case 'tools':
         if (state.running) miosAi.note('Wait for the task to finish, or pause it, then ask for tools.', 'warn');
+        else if (mode === 'ask') void miosAi.ask(`List the MiOS tools${c.word ? ` about "${c.word}"` : ''} with mios_tools, then report them. Change nothing.`, false);
         else void miosAi.run(`List the MiOS tools${c.word ? ` about "${c.word}"` : ''} (tools ${c.word}), then report them. Change nothing.`);
         break;
       case 'help':
@@ -333,6 +367,7 @@ export const AiPanel = () => {
         break;
       case 'agent':
         if (state.running) void miosAi.resume(c.command);
+        else if (mode === 'ask') void miosAi.ask(agentCommandTask(c.command), withScreen);
         else void miosAi.run(agentCommandTask(c.command));
         break;
       case 'bad':

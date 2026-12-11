@@ -393,6 +393,9 @@ export type AiItem =
       model: string;
       reasoning: string;
       steps: AiStep[];
+      // MCP tools this turn used, and the call waiting for the operator's Run / Always / Deny
+      tools?: AiToolUse[];
+      confirm?: { id: string; call: string } | null;
       answer: string;
       finished: boolean;
       failed: boolean;
@@ -442,7 +445,8 @@ export type AiEvent =
   | { type: 'reset' }
   | { type: 'ask-start'; text: string; at: number }
   | { type: 'ask'; ev: unknown }
-  | { type: 'ask-end'; failed: boolean; at: number };
+  | { type: 'ask-end'; failed: boolean; at: number }
+  | { type: 'ask-resume'; id: string; answer: string };
 
 const LIMIT_TEXT = 12000;
 const LIMIT_LINE = 400;
@@ -611,6 +615,15 @@ function applyTaskUpdate(state: AiState, raw: unknown): AiState {
 
 const TOOL_STATES = ['ok', 'waiting', 'refused', 'failed'];
 
+// the Ask turn whose tool call waits for the operator, if any
+export function waitingAsk(state: AiState): { id: string; call: string } | null {
+  for (let i = state.items.length - 1; i >= 0; i--) {
+    const it = state.items[i];
+    if (it.kind === 'ask' && it.confirm) return it.confirm;
+  }
+  return null;
+}
+
 function toolUse(raw: unknown): AiToolUse | null {
   if (!raw || typeof raw !== 'object') return null;
   const u = raw as Record<string, unknown>;
@@ -728,6 +741,14 @@ function applyAsk(state: AiState, raw: unknown): AiState {
         ? replaceAt(state, at, { ...turn, steps: addStep(steps, { label, state: warn ? 'warn' : 'ok' }) })
         : state;
     }
+    case 'tool': {
+      const u = toolUse(ev);
+      return u ? replaceAt(state, at, { ...turn, tools: [...(turn.tools ?? []), u].slice(-40) }) : state;
+    }
+    case 'confirm': {
+      const id = typeof ev.id === 'string' ? ev.id : '';
+      return id ? replaceAt(state, at, { ...turn, confirm: { id, call: cleanText(ev.call, LIMIT_LINE) } }) : state;
+    }
     case 'tool_call': {
       const name = cleanText(ev.name, 80);
       if (!name) return state;
@@ -821,12 +842,20 @@ export function reduceAi(state: AiState, event: AiEvent): AiState {
       });
     case 'ask':
       return applyAsk(state, event.ev);
+    case 'ask-resume': {
+      const at = state.items.findIndex((it) => it.kind === 'ask' && it.confirm?.id === event.id);
+      if (at < 0) return state;
+      const turn = state.items[at];
+      if (turn.kind !== 'ask') return state;
+      return replaceAt(state, at, { ...turn, confirm: null });
+    }
     case 'ask-end': {
       const at = lastAskIndex(state.items);
       if (at < 0) return state;
       const turn = state.items[at];
       if (turn.kind !== 'ask') return state;
       const failed = event.failed || turn.failed;
+      if (turn.confirm && !failed) return state; // waiting for the operator: the turn goes on after Run / Deny
       return replaceAt(state, at, {
         ...turn,
         failed,
