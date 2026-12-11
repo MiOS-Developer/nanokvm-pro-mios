@@ -1,0 +1,577 @@
+/*
+ * MiOS theme layer for the NanoKVM desktop view.
+ *
+ * Every value below is taken from the MiOS design SSOT (usr/share/mios/mios.toml) and mirrors the
+ * MiOS NanoKVM AI Mode page and the MiOS Portal panels:
+ *   [colors]                          palette (Hokusai)
+ *   [theme.shell]                     bar / inset / gap / glass fill, outline, hover and selection alphas
+ *   [theme.shell.glass_states]        glass fill per state (focused = floating, tiled = pinned)
+ *   [desktop.hyprland.config.decoration] rounding R = 28, blur size 10, inactive shadow colour
+ *   [desktop.portal]                  surface_opacity_pct (cards and controls over the glass)
+ *   [desktop.portal.gecko.layout]     panel minimum sizes, transition, pinned gap, page minimum, golden split
+ *   [desktop.topbar].popup_ms         popups and hover transitions
+ * The design-language rules (see [theme.shell] in mios.toml):
+ *   control = bar - 2 x inset, corner(h) = min(R, h / 2), panel = min(R, bar / 2 + inset).
+ * Numeric layout values the TypeScript needs live in src/lib/mios-theme.ts (same sources).
+ */
+:root {
+  /* [colors] */
+  --mios-bg: #282262;
+  --mios-fg: #e7dfd3;
+  --mios-accent: #1a407f;
+  --mios-accent-bright: #3d6ba8; /* ansi_12_bright_blue: the accent where it must read on the dark glass */
+  --mios-cursor: #f35c15;
+  --mios-success: #3e7765;
+  --mios-warning: #f35c15;
+  --mios-error: #dc271b;
+  --mios-muted: #948e8e;
+  --mios-subtle: #b7c9d7;
+  --mios-silver: #e0e0e0;
+
+  /* [theme.shell] geometry */
+  --mios-bar: 28px; /* top_height_px */
+  --mios-inset: 6px; /* inset_px */
+  --mios-gap: 8px; /* edge_margin_px */
+  --mios-control: calc(var(--mios-bar) - 2 * var(--mios-inset));
+  --mios-radius: 28px; /* [desktop.hyprland.config.decoration].rounding */
+  --mios-panel-radius: min(var(--mios-radius), calc(var(--mios-bar) / 2 + var(--mios-inset)));
+  --mios-hairline: 1px;
+  --mios-toolbar-h: calc(var(--mios-bar) + var(--mios-inset));
+
+  /* [theme.font] (GeistMono Nerd Font Mono, size 12; titles + title_font_step_px 4). The device does
+     not ship the font, so the browser falls back to its own monospace. */
+  --mios-font-family: 'GeistMono Nerd Font Mono', 'Geist Mono', ui-monospace, monospace;
+  --mios-font-size: 12px;
+  --mios-title-size: 16px;
+
+  /* [desktop.portal.gecko.layout] */
+  --mios-pinned-gap: 2px; /* panel_pinned_gap_px */
+  --mios-panel-ms: 220ms; /* panel_transition_ms */
+  --mios-popup-ms: 200ms; /* [desktop.topbar].popup_ms */
+  --mios-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* glass: [theme.shell] + [theme.shell.glass_states] + [desktop.portal] */
+  --mios-fill-pct: 22%; /* glass_states.focused_pct (floating) */
+  --mios-tiled-pct: 22%; /* glass_states.tiled_pct (pinned) */
+  --mios-outline-pct: 14%; /* outline_opacity_pct */
+  --mios-hover-pct: 50%; /* hover_opacity_pct */
+  --mios-selection-pct: 65%; /* selection_opacity_pct */
+  --mios-surface-pct: 55%; /* [desktop.portal].surface_opacity_pct */
+  --mios-scrim-pct: 60%; /* scrim_opacity_pct */
+  --mios-blur: 10px; /* [desktop.hyprland.config.decoration.blur].size */
+  --mios-shadow-range: 36px; /* [desktop.hyprland.config.decoration.shadow].range */
+  --mios-shadow-color: rgba(10, 10, 10, 0.2); /* shadow.color_inactive = rgba(0A0A0A33) */
+
+  --mios-corner-window: var(--mios-radius);
+  --mios-corner-pinned: max(0px, calc(var(--mios-radius) - var(--mios-pinned-gap)));
+  --mios-corner-bar: min(var(--mios-radius), calc(var(--mios-toolbar-h) / 2));
+  --mios-corner-control: min(var(--mios-radius), calc(var(--mios-control) / 2 + var(--mios-inset)));
+  --mios-corner-inner: max(0px, calc(var(--mios-panel-radius) - var(--mios-inset)));
+
+  --mios-line: var(--mios-hairline) solid
+    color-mix(in srgb, var(--mios-subtle) var(--mios-outline-pct), transparent);
+  --mios-hover-fill: color-mix(in srgb, var(--mios-accent) var(--mios-hover-pct), transparent);
+  --mios-select-fill: color-mix(in srgb, var(--mios-accent) var(--mios-selection-pct), transparent);
+  --mios-surface: color-mix(in srgb, var(--mios-bg) var(--mios-surface-pct), transparent);
+  --mios-glass-fill: color-mix(in srgb, var(--mios-bg) var(--mios-fill-pct), transparent);
+  --mios-backdrop: blur(var(--mios-blur)) saturate(1.2);
+  --mios-panel-shadow: 0 0 var(--mios-shadow-range) 0 var(--mios-shadow-color);
+}
+
+/* ---------- glass ---------- */
+.mios-glass {
+  background: var(--mios-glass-fill);
+  -webkit-backdrop-filter: var(--mios-backdrop);
+  backdrop-filter: var(--mios-backdrop);
+  border: var(--mios-line);
+  box-shadow: var(--mios-panel-shadow);
+  color: var(--mios-fg);
+}
+
+/* ---------- the shell: PINNED = the Portal browser layout, UNPINNED = video fullscreen ---------- */
+.mios-shell {
+  position: fixed;
+  inset: 0;
+  color: var(--mios-fg);
+  font-family: var(--mios-font-family);
+  font-size: var(--mios-font-size);
+}
+
+.mios-shell[data-mode='pinned'] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'left bar right'
+    'left stage right'
+    'left kbd right';
+  background:
+    radial-gradient(
+      120% 90% at 50% 0%,
+      color-mix(in srgb, var(--mios-accent) 35%, transparent),
+      transparent 70%
+    ),
+    var(--mios-bg);
+}
+
+.mios-shell[data-mode='pinned'] > .mios-slot-left {
+  grid-area: left;
+}
+.mios-shell[data-mode='pinned'] > .mios-slot-right {
+  grid-area: right;
+}
+.mios-shell[data-mode='pinned'] > .mios-slot-bar {
+  grid-area: bar;
+  display: flex;
+  justify-content: center;
+  padding: var(--mios-gap) var(--mios-gap) var(--mios-pinned-gap);
+}
+.mios-shell[data-mode='pinned'] > .mios-slot-kbd {
+  grid-area: kbd;
+}
+
+/* the stage: where the KVM video lives */
+.mios-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: #000;
+}
+
+.mios-shell[data-mode='unpinned'] > .mios-stage {
+  position: fixed;
+  inset: 0;
+}
+
+.mios-shell[data-mode='pinned'] > .mios-stage {
+  grid-area: stage;
+  margin: var(--mios-pinned-gap);
+  border-radius: var(--mios-corner-pinned);
+  overflow: hidden;
+  border: var(--mios-line);
+}
+
+/* The screen components size themselves to the viewport (h-screen / w-screen / 100vw); inside the
+   pinned stage they size to the stage instead. */
+.mios-shell[data-mode='pinned'] .mios-stage .h-screen {
+  height: 100%;
+}
+.mios-shell[data-mode='pinned'] .mios-stage .w-screen {
+  width: 100%;
+}
+.mios-shell[data-mode='pinned'] .mios-stage .max-h-screen {
+  max-height: 100%;
+}
+.mios-shell[data-mode='pinned'] .mios-stage .ant-spin-nested-loading,
+.mios-shell[data-mode='pinned'] .mios-stage .ant-spin-container,
+.mios-shell[data-mode='pinned'] .mios-stage .ant-image {
+  width: 100%;
+  height: 100%;
+}
+.mios-shell[data-mode='pinned'] .mios-stage #screen,
+.mios-shell[data-mode='pinned'] .mios-stage #screen img {
+  max-width: 100% !important;
+  max-height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+}
+.mios-shell[data-mode='pinned'] .mios-stage .ant-image #screen,
+.mios-shell[data-mode='pinned'] .mios-stage img#screen {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- panels ---------- */
+.mios-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mios-inset);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--mios-inset) var(--mios-gap) var(--mios-gap);
+  overflow: hidden;
+  border-radius: var(--mios-corner-window);
+  background: var(--mios-glass-fill);
+  -webkit-backdrop-filter: var(--mios-backdrop);
+  backdrop-filter: var(--mios-backdrop);
+  border: var(--mios-line);
+  box-shadow: var(--mios-panel-shadow);
+  color: var(--mios-fg);
+  font-size: var(--mios-font-size);
+  transition:
+    width var(--mios-panel-ms) var(--mios-ease),
+    border-radius var(--mios-panel-ms) var(--mios-ease);
+  animation: mios-open var(--mios-panel-ms) var(--mios-ease) both;
+}
+
+.mios-shell[data-mode='pinned'] > .mios-panel {
+  /* --mios-glass-fill is resolved on :root, so the tiled fill is spelled out here */
+  background: color-mix(in srgb, var(--mios-bg) var(--mios-tiled-pct), transparent);
+  margin: var(--mios-pinned-gap);
+  border-radius: var(--mios-corner-pinned);
+  box-shadow: none;
+}
+
+.mios-shell[data-mode='unpinned'] > .mios-panel {
+  position: fixed;
+  z-index: 950;
+  top: calc(var(--mios-toolbar-h) + 3 * var(--mios-gap));
+  bottom: var(--mios-gap);
+}
+.mios-shell[data-mode='unpinned'] > .mios-panel.mios-slot-left {
+  left: var(--mios-gap);
+  transform-origin: left center;
+}
+.mios-shell[data-mode='unpinned'] > .mios-panel.mios-slot-right {
+  right: var(--mios-gap);
+  transform-origin: right center;
+}
+.mios-shell[data-mode='pinned'] > .mios-panel.mios-slot-left {
+  transform-origin: left center;
+}
+.mios-shell[data-mode='pinned'] > .mios-panel.mios-slot-right {
+  transform-origin: right center;
+}
+
+/* The Portal's open effect, as a page can draw it: the glass resolves out of a slightly smaller,
+   blurred, transparent sheet ([desktop.hyprland.windowshade].open = glass-dissolve-open). */
+@keyframes mios-open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+body.mios-sizing,
+body.mios-sizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+body.mios-sizing .mios-panel {
+  transition: none;
+}
+
+/* the grab strip along a panel's inner edge (inset_px wide) */
+.mios-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: var(--mios-inset);
+  cursor: col-resize;
+  touch-action: none;
+}
+.mios-grip::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2px;
+  height: 42px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--mios-fg) 0%, transparent);
+  transform: translate(-50%, -50%);
+  transition: background var(--mios-popup-ms) var(--mios-ease);
+}
+.mios-grip:hover::after {
+  background: color-mix(in srgb, var(--mios-fg) 55%, transparent);
+}
+.mios-slot-left > .mios-grip {
+  right: 0;
+}
+.mios-slot-right > .mios-grip {
+  left: 0;
+}
+
+.mios-phead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--mios-inset);
+  height: var(--mios-bar);
+  padding-inline-start: var(--mios-inset);
+}
+.mios-phead .mios-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: var(--mios-title-size);
+}
+
+/* square bar-high buttons (the Portal's pin) */
+.mios-icon-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--mios-bar);
+  height: var(--mios-bar);
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: var(--mios-corner-inner);
+  background: transparent;
+  color: var(--mios-fg);
+  cursor: pointer;
+  transition: background var(--mios-popup-ms) var(--mios-ease);
+}
+.mios-icon-btn:hover {
+  background: var(--mios-hover-fill);
+}
+.mios-icon-btn[aria-pressed='true'] {
+  background: var(--mios-select-fill);
+}
+.mios-icon-btn svg {
+  transition: rotate var(--mios-popup-ms) var(--mios-ease);
+}
+.mios-icon-btn.mios-pin[aria-pressed='true'] svg {
+  rotate: 45deg;
+}
+
+/* rows: one bar-high row per tab / tool, as the Portal's vertical tabs */
+.mios-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mios-hairline);
+}
+.mios-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mios-inset);
+  flex: none;
+  height: var(--mios-bar);
+  padding-inline: var(--mios-inset);
+  border: 0;
+  border-radius: var(--mios-corner-inner);
+  background: transparent;
+  color: var(--mios-fg);
+  text-align: start;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  font: inherit;
+  transition: background var(--mios-popup-ms) var(--mios-ease);
+}
+.mios-row:hover {
+  background: var(--mios-hover-fill);
+}
+.mios-row[aria-pressed='true'],
+.mios-row[aria-selected='true'] {
+  background: var(--mios-select-fill);
+}
+.mios-row .mios-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--mios-control);
+  color: var(--mios-subtle);
+}
+.mios-row .mios-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mios-row .mios-hint {
+  flex: none;
+  color: var(--mios-muted);
+  font-size: 12px;
+}
+
+.mios-section-title {
+  padding: var(--mios-inset) var(--mios-inset) 2px;
+  color: var(--mios-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mios-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mios-gap);
+  padding: var(--mios-gap);
+  border-radius: var(--mios-panel-radius);
+  background: var(--mios-surface);
+  border: var(--mios-line);
+}
+
+.mios-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: calc(var(--mios-control) + 4px);
+  padding: 0 var(--mios-inset);
+  border-radius: 999px;
+  background: var(--mios-surface);
+  border: var(--mios-line);
+  white-space: nowrap;
+  font-size: 12px;
+}
+.mios-chip[data-tone='ok'] {
+  color: color-mix(in srgb, var(--mios-success) 50%, white);
+}
+.mios-chip[data-tone='warn'] {
+  color: var(--mios-warning);
+}
+.mios-chip[data-tone='error'] {
+  color: color-mix(in srgb, var(--mios-error) 75%, white);
+}
+
+.mios-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mios-gap);
+}
+.mios-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.mios-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.mios-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--mios-fg) 25%, transparent);
+}
+
+/* ---------- the HUD: a MiOS glass toolbar ---------- */
+.mios-toolbar {
+  height: var(--mios-toolbar-h) !important;
+  padding-inline: var(--mios-inset) !important;
+  gap: 2px;
+  border-radius: var(--mios-corner-bar) !important;
+  background: var(--mios-glass-fill) !important;
+  -webkit-backdrop-filter: var(--mios-backdrop);
+  backdrop-filter: var(--mios-backdrop);
+  border: var(--mios-line);
+  box-shadow: var(--mios-panel-shadow);
+  color: var(--mios-fg);
+}
+.mios-toolbar .ant-divider-vertical {
+  border-inline-start-color: color-mix(in srgb, var(--mios-subtle) 22%, transparent);
+  margin-inline: 4px;
+}
+/* the existing menu items: capsule controls with the MiOS hover fill */
+.mios-toolbar [class*='h-[30px]'],
+.mios-toolbar [class*='size-[30px]'] {
+  border-radius: var(--mios-corner-inner) !important;
+  color: var(--mios-fg) !important;
+  transition: background var(--mios-popup-ms) var(--mios-ease);
+}
+.mios-toolbar [class*='hover:bg-neutral-700']:hover {
+  background: var(--mios-hover-fill) !important;
+}
+.mios-toolbar .mios-icon-btn {
+  width: 30px;
+  height: 30px;
+}
+.mios-shell[data-mode='pinned'] .mios-expand {
+  background: var(--mios-glass-fill);
+  border: var(--mios-line);
+  border-radius: var(--mios-corner-bar);
+}
+
+/* the toolbar's popovers take the same glass */
+.mios-desktop .ant-popover .ant-popover-inner {
+  background: color-mix(in srgb, var(--mios-bg) 82%, transparent);
+  -webkit-backdrop-filter: var(--mios-backdrop);
+  backdrop-filter: var(--mios-backdrop);
+  border: var(--mios-line);
+  border-radius: var(--mios-panel-radius);
+  box-shadow: var(--mios-panel-shadow);
+}
+.mios-desktop .ant-popover [class*='hover:bg-neutral-700']:hover {
+  background: var(--mios-hover-fill) !important;
+}
+
+/* ---------- the docked on-screen keyboard ---------- */
+.mios-keyboard-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: var(--mios-inset) var(--mios-gap) var(--mios-gap);
+  border-radius: var(--mios-corner-pinned);
+  background: var(--mios-glass-fill);
+  -webkit-backdrop-filter: var(--mios-backdrop);
+  backdrop-filter: var(--mios-backdrop);
+  border: var(--mios-line);
+  color: var(--mios-fg);
+  animation: mios-open var(--mios-panel-ms) var(--mios-ease) both;
+  transform-origin: bottom center;
+}
+.mios-shell[data-mode='pinned'] > .mios-slot-kbd .mios-keyboard-dock {
+  margin: var(--mios-pinned-gap);
+}
+.mios-shell[data-mode='unpinned'] > .mios-slot-kbd {
+  position: fixed;
+  z-index: 960;
+  left: 50%;
+  bottom: var(--mios-gap);
+  transform: translateX(-50%);
+  max-width: calc(100vw - 2 * var(--mios-gap));
+}
+.mios-shell[data-mode='unpinned'] > .mios-slot-kbd .mios-keyboard-dock {
+  border-radius: var(--mios-corner-window);
+  box-shadow: var(--mios-panel-shadow);
+}
+
+.mios-keyboard-dock .keyboardContainer {
+  background: transparent;
+  border-radius: 0;
+  overflow-x: auto;
+}
+.mios-keyboard-dock .simple-keyboard.hg-theme-default {
+  background: transparent;
+  font-family: inherit;
+}
+.mios-keyboard-dock .simple-keyboard .hg-button {
+  background: var(--mios-surface);
+  color: var(--mios-fg);
+  border: var(--mios-line);
+  border-bottom: var(--mios-line);
+  border-radius: var(--mios-corner-inner);
+  box-shadow: none !important;
+  transition: background var(--mios-popup-ms) var(--mios-ease);
+}
+.mios-keyboard-dock .simple-keyboard .hg-button:hover {
+  background: var(--mios-hover-fill);
+}
+.mios-keyboard-dock .simple-keyboard .hg-button.hg-activeButton {
+  background: var(--mios-select-fill);
+}
+.mios-keyboard-dock .simple-keyboard .hg-button.hg-highlight,
+.mios-keyboard-dock .simple-keyboard .hg-button.selectedButton {
+  background: var(--mios-select-fill);
+  color: #fff;
+  outline: var(--mios-hairline) solid var(--mios-cursor);
+}
+.mios-keyboard-dock .simple-keyboard .hg-button.emptySpace {
+  background: none;
+  border: none;
+}
+
+.mios-shell :is(button, [role='button']):focus-visible {
+  outline: var(--mios-hairline) solid var(--mios-cursor);
+  outline-offset: calc(var(--mios-hairline) * -1);
+}
+
+/* existing NanoKVM rows reused inside a panel (serial port) take the panel's row look */
+.mios-panel [class*='hover:bg-neutral-700']:hover {
+  background: var(--mios-hover-fill) !important;
+}
+.mios-serial > div {
+  height: var(--mios-bar) !important;
+  padding-inline: var(--mios-inset) !important;
+  border-radius: var(--mios-corner-inner) !important;
+}

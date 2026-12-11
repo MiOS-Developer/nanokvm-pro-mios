@@ -13,8 +13,10 @@ import { useMenuVisibility } from '@/hooks/useMenuVisibility.ts';
 
 import { AIAssistant } from './assistant';
 import { Fullscreen } from './fullscreen';
+import { Hdmi } from './hdmi';
 import { Image } from './image';
 import { Keyboard } from './keyboard';
+import { Layout } from './layout';
 import { Microphone } from './microphone';
 import { Mouse } from './mouse';
 import { Collapse, Expand } from './operations';
@@ -26,7 +28,15 @@ import { Terminal } from './terminal';
 import { Volume } from './volume';
 import { Wol } from './wol';
 
-export const Menu = () => {
+type MenuProps = {
+  // docked: the toolbar sits in the pinned MiOS layout above the video (no drag, no auto-hide);
+  // otherwise it floats over the fullscreen video as before.
+  docked?: boolean;
+  // show the MiOS layout controls (pin, side panels)
+  showLayout?: boolean;
+};
+
+export const Menu = ({ docked = false, showLayout = false }: MenuProps) => {
   const nodeRef = useRef<HTMLDivElement | null>(null);
 
   const menuDisabledItems = useAtomValue(menuDisabledItemsAtom);
@@ -65,6 +75,85 @@ export const Menu = () => {
   function isEnabled(item: string) {
     return !menuDisabledItems.includes(item);
   }
+  const isHidden = !docked && isMenuHidden;
+
+  const toolbar = (
+    <div
+      className={clsx(
+        'mios-toolbar h-[36px] items-center rounded bg-neutral-800/80 pl-1 pr-2 transition-all duration-300',
+        isMenuExpanded ? 'flex' : 'hidden',
+        isHidden ? '-translate-y-[110%] opacity-80' : 'translate-y-0 opacity-100'
+      )}
+    >
+      {!docked && (
+        <>
+          <strong>
+            <div className="flex h-[30px] cursor-move select-none items-center justify-center pl-1 text-neutral-500">
+              <GripVerticalIcon size={18} />
+            </div>
+          </strong>
+          <Divider type="vertical" />
+        </>
+      )}
+
+      {showLayout && (
+        <>
+          <Layout />
+          <Divider type="vertical" />
+        </>
+      )}
+
+      <Screen />
+      <Hdmi />
+      {isEnabled('volume') && <Volume />}
+      {isEnabled('microphone') && <Microphone />}
+      <Divider type="vertical" />
+
+      <Keyboard />
+      <Mouse />
+      <Divider type="vertical" />
+
+      {isEnabled('image') && <Image />}
+      {isEnabled('script') && <Script />}
+      {isEnabled('assistant') && <AIAssistant />}
+      {isEnabled('terminal') && <Terminal />}
+      {isEnabled('wol') && <Wol />}
+
+      {['image', 'script', 'assistant', 'terminal', 'wol'].some(isEnabled) && (
+        <Divider type="vertical" />
+      )}
+
+      {isEnabled('power') && (
+        <>
+          <Power />
+          <Divider type="vertical" />
+        </>
+      )}
+
+      <Settings />
+      {isEnabled('fullscreen') && <Fullscreen />}
+      {isEnabled('collapse') && <Collapse toggleMenu={setIsMenuExpanded} />}
+    </div>
+  );
+
+  if (docked) {
+    return (
+      <div
+        className={clsx(
+          'flex max-w-full justify-center overflow-x-auto transition-opacity duration-300',
+          isInitialized ? 'opacity-100' : 'opacity-0'
+        )}
+      >
+        {toolbar}
+        {!isMenuExpanded && (
+          <div className="mios-expand">
+            <Expand toggleMenu={setIsMenuExpanded} />
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <Draggable
       nodeRef={nodeRef}
@@ -89,52 +178,7 @@ export const Menu = () => {
         )}
 
         {/* Menubar */}
-        <div className="sticky top-[10px] flex w-full justify-center">
-          <div
-            className={clsx(
-              'h-[36px] items-center rounded bg-neutral-800/80 pl-1 pr-2 transition-all duration-300',
-              isMenuExpanded ? 'flex' : 'hidden',
-              isMenuHidden ? '-translate-y-[110%] opacity-80' : 'translate-y-0 opacity-100'
-            )}
-          >
-            <strong>
-              <div className="flex h-[30px] cursor-move select-none items-center justify-center pl-1 text-neutral-500">
-                <GripVerticalIcon size={18} />
-              </div>
-            </strong>
-            <Divider type="vertical" />
-
-            <Screen />
-            {isEnabled('volume') && <Volume />}
-            {isEnabled('microphone') && <Microphone />}
-            {['volume', 'microphone'].some(isEnabled) && <Divider type="vertical" />}
-
-            <Keyboard />
-            <Mouse />
-            <Divider type="vertical" />
-
-            {isEnabled('image') && <Image />}
-            {isEnabled('script') && <Script />}
-            {isEnabled('assistant') && <AIAssistant />}
-            {isEnabled('terminal') && <Terminal />}
-            {isEnabled('wol') && <Wol />}
-
-            {['image', 'script', 'assistant', 'terminal', 'wol'].some(isEnabled) && (
-              <Divider type="vertical" />
-            )}
-
-            {isEnabled('power') && (
-              <>
-                <Power />
-                <Divider type="vertical" />
-              </>
-            )}
-
-            <Settings />
-            {isEnabled('fullscreen') && <Fullscreen />}
-            {isEnabled('collapse') && <Collapse toggleMenu={setIsMenuExpanded} />}
-          </div>
-        </div>
+        <div className="sticky top-[10px] flex w-full justify-center">{toolbar}</div>
 
         {/* Menubar expand button */}
         {!isMenuExpanded && <Expand toggleMenu={setIsMenuExpanded} />}

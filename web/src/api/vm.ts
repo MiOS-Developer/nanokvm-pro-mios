@@ -105,6 +105,16 @@ export function setHdmiPassthrough(enabled: boolean) {
   return http.post('/api/vm/hdmi/passthrough', { enabled });
 }
 
+// get HDMI signal recovery state (servers without it answer 404)
+export function getHdmiRecovery() {
+  return http.get('/api/vm/hdmi/recovery');
+}
+
+// enable or disable HDMI signal recovery
+export function setHdmiRecovery(enabled: boolean) {
+  return http.post('/api/vm/hdmi/recovery', { enabled });
+}
+
 // get SSH state
 export function getSSHState() {
   return http.get('/api/vm/ssh');
