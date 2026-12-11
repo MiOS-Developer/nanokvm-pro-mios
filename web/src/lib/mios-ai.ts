@@ -677,7 +677,7 @@ function applyAsk(state: AiState, raw: unknown): AiState {
   const ev = raw as Record<string, unknown>;
   switch (ev.t) {
     case 'start':
-      return replaceAt(state, at, { ...turn, model: cleanText(ev.model, 80) });
+      return replaceAt(state, at, { ...turn, model: cleanText(ev.model, 120) });
     case 'reasoning':
       return replaceAt(state, at, {
         ...turn,

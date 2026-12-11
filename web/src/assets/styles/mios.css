@@ -1585,3 +1585,14 @@ body.mios-moving * {
 body.mios-moving .mios-panel {
   transition: none;
 }
+
+/* which model answered an Ask turn; a non-MiOS fallback is marked */
+.mios-ai-model {
+  margin-top: var(--mios-inset);
+  font-size: 0.8em;
+  opacity: 0.6;
+}
+.mios-ai-model-fallback {
+  opacity: 0.85;
+  color: var(--mios-warning);
+}

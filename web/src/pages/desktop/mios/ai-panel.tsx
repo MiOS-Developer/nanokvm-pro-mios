@@ -123,6 +123,9 @@ const Item = ({ item, onOperate }: { item: AiItem; onOperate: (task: string) => 
       )}
       {prose && <div className="mios-ai-answer">{prose}</div>}
       {item.finished && !item.failed && !item.answer && <div className="mios-ai-answer">{t('mios.ai.noAnswer')}</div>}
+      {item.model && (
+        <div className={clsx('mios-ai-model', /TEMPORARY/i.test(item.model) && 'mios-ai-model-fallback')}>{item.model}</div>
+      )}
       {tasks.length > 0 && (
         <div className="mios-ai-operate">
           {tasks.map((task) => (
