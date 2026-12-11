@@ -92,7 +92,9 @@ const en = {
           lockedHint: 'Set by the MiOS SSOT (mios.toml); change it there.',
           save: 'Save settings',
           saved: 'Settings saved.',
-          loadFailed: 'Could not load settings: {{error}}'
+          loadFailed: 'Could not load settings: {{error}}',
+          tools: 'MiOS tools and sign-in',
+          toolsHint: 'The MCP servers Operate desktop can call (this KVM, MiOS-MCP, tmux); sign in with the MiOS Portal'
         }
       },
       term: {

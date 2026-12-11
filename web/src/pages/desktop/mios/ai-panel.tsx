@@ -211,6 +211,15 @@ const AiSettings = ({ onClose }: { onClose: () => void }) => {
           </label>
         ))}
       {message && <div className="mios-note">{message}</div>}
+      <a
+        className="mios-ctl mios-ctl-outline mios-ai-tools-link"
+        href="/api/mios/ai/mios/mcp/page"
+        target="_blank"
+        rel="noopener"
+        title={t('mios.ai.settings.toolsHint')}
+      >
+        {t('mios.ai.settings.tools')}
+      </a>
       {values && (
         <button type="submit" className="mios-ctl mios-ctl-outline">
           {t('mios.ai.settings.save')}
