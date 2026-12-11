@@ -173,6 +173,7 @@ type sample struct {
 	statusGone bool
 	width      int
 	height     int
+	hostState  string // "" when unknown
 }
 
 // Monitor is the watchdog. Tick is the unit of work; Start runs it on a ticker.
@@ -187,6 +188,21 @@ type Monitor struct {
 	// other writers of the LT6911 power files (passthrough, EDID) can be
 	// serialized with it.
 	PulseLock sync.Locker
+
+	// HostState, when set, reports the USB device controller state toward
+	// the host ("configured" while a running OS holds the KVM's USB, see
+	// UDCState). It gates pulses for an absent signal: a host whose USB
+	// stayed configured through the whole absent stretch is a running OS
+	// that blanked or reconfigured its display (DPMS, a compositor mode
+	// set), not a host rebooting into firmware, and an HPD pulse there
+	// only unplugs its monitor. Nil or "" means unknown: no gate.
+	HostState func() string
+
+	// hostLeft is set when, during the current bad stretch, HostState
+	// reported anything other than "configured" (the host reset or
+	// rebooted). hostGateLogged avoids repeating the skip message.
+	hostLeft       bool
+	hostGateLogged bool
 
 	class     Classification
 	width     int
@@ -348,6 +364,9 @@ func (m *Monitor) Status() Status {
 // Tick takes one sample, classifies it and pulses HPD if recovery is due.
 func (m *Monitor) Tick() {
 	s := m.readSample()
+	if m.HostState != nil {
+		s.hostState = strings.TrimSpace(m.HostState())
+	}
 	now := m.clock.Now()
 
 	m.mu.Lock()
@@ -356,7 +375,10 @@ func (m *Monitor) Tick() {
 		return
 	}
 	m.class = m.classifyLocked(s, now)
-	pulse := m.evaluateLocked(now)
+	if s.hostState != "" && s.hostState != HostConfigured {
+		m.hostLeft = true
+	}
+	pulse := m.evaluateLocked(now, s.hostState)
 	obs := Observation{
 		At:             now,
 		Enabled:        true,
@@ -416,7 +438,7 @@ func (m *Monitor) classifyLocked(s sample, now time.Time) Classification {
 }
 
 // evaluateLocked decides whether to pulse now and updates the episode state.
-func (m *Monitor) evaluateLocked(now time.Time) bool {
+func (m *Monitor) evaluateLocked(now time.Time, hostState string) bool {
 	switch m.class {
 	case Stable:
 		if m.episodePulses > 0 || !m.badSince.IsZero() {
@@ -433,6 +455,15 @@ func (m *Monitor) evaluateLocked(now time.Time) bool {
 		if !m.hadSignal {
 			// Nothing has been seen since start: the host is probably off.
 			m.badSince = time.Time{}
+			return false
+		}
+		if hostState == HostConfigured && !m.hostLeft {
+			// The host's USB never left "configured": a running OS turned
+			// its output off or is re-setting the mode. Leave it alone.
+			if !m.hostGateLogged {
+				m.hostGateLogged = true
+				log.Infof("hdmi recovery: signal absent but the host's USB stays configured (running OS blanked its output); not pulsing")
+			}
 			return false
 		}
 	case Settling:
@@ -500,6 +531,8 @@ func (m *Monitor) resetEpisodeLocked() {
 	m.nextPulse = time.Time{}
 	m.capLogged = false
 	m.flapping = false
+	m.hostLeft = false
+	m.hostGateLogged = false
 }
 
 // pulse power-cycles the HDMI receiver: hdmi_power 0 -> pulse_ms -> 1.
@@ -550,6 +583,29 @@ func (m *Monitor) readSample() sample {
 	}
 
 	return s
+}
+
+// HostConfigured is the UDC state of a host that has enumerated the KVM.
+const HostConfigured = "configured"
+
+// DefaultUDCDir lists the USB device controllers.
+const DefaultUDCDir = "/sys/class/udc"
+
+// UDCState returns the state of the first USB device controller under dir
+// ("configured", "suspended", "not attached", ...), or "" when unknown.
+func UDCState(dir string) string {
+	if dir == "" {
+		dir = DefaultUDCDir
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) == 0 {
+		return ""
+	}
+	data, err := os.ReadFile(filepath.Join(dir, entries[0].Name(), "state"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(data))
 }
 
 func readInt(path string) (int, bool) {

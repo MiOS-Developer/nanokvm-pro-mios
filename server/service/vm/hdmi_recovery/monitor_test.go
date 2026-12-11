@@ -407,3 +407,76 @@ func TestObserverSeesEveryTickAndDisable(t *testing.T) {
 		t.Fatalf("a disabled monitor must not notify, got %d", len(obs.got))
 	}
 }
+
+// A running OS blanking its display (DPMS) keeps its USB configured: the
+// watchdog must not unplug the monitor with HPD pulses.
+func TestAbsentWithConfiguredHostDoesNotPulse(t *testing.T) {
+	h := newHarness(t, DefaultConfig())
+	state := HostConfigured
+	h.m.HostState = func() string { return state }
+	h.proc.setRes(1920, 1080)
+	h.run(5 * time.Second)
+
+	h.proc.setRes(0, 0)
+	if n := h.run(60 * time.Second); n != 0 {
+		t.Fatalf("got %d pulse(s) while the host stayed configured, want 0", n)
+	}
+}
+
+// The same absent signal after the host's USB went away (a reboot into
+// firmware) is recovered as before.
+func TestAbsentAfterHostResetPulses(t *testing.T) {
+	h := newHarness(t, DefaultConfig())
+	state := HostConfigured
+	h.m.HostState = func() string { return state }
+	h.proc.setRes(1920, 1080)
+	h.run(5 * time.Second)
+
+	h.proc.setRes(0, 0)
+	state = "not attached"
+	h.run(time.Second)
+	state = HostConfigured // firmware enumerated the KVM's keyboard again
+	if n := h.run(10 * time.Second); n == 0 {
+		t.Fatal("no pulse after the host reset, want recovery")
+	}
+}
+
+// Without host information the old behaviour stays.
+func TestAbsentWithUnknownHostPulses(t *testing.T) {
+	h := newHarness(t, DefaultConfig())
+	h.m.HostState = func() string { return "" }
+	h.proc.setRes(1920, 1080)
+	h.run(5 * time.Second)
+	h.proc.setRes(0, 0)
+	if n := h.run(10 * time.Second); n == 0 {
+		t.Fatal("no pulse with unknown host state, want recovery")
+	}
+}
+
+// Garbage timings still pulse with a configured host: that is a bad link.
+func TestUnstableWithConfiguredHostStillPulses(t *testing.T) {
+	h := newHarness(t, DefaultConfig())
+	h.m.HostState = func() string { return HostConfigured }
+	h.proc.setRes(1920, 1080)
+	h.run(5 * time.Second)
+	h.proc.setRes(1920, 27)
+	if n := h.run(10 * time.Second); n == 0 {
+		t.Fatal("no pulse for garbage timings, want recovery")
+	}
+}
+
+func TestUDCState(t *testing.T) {
+	dir := t.TempDir()
+	if got := UDCState(dir); got != "" {
+		t.Fatalf("empty dir: %q", got)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "8000000.dwc3"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "8000000.dwc3", "state"), []byte("configured\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := UDCState(dir); got != HostConfigured {
+		t.Fatalf("got %q", got)
+	}
+}
