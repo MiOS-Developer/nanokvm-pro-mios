@@ -381,7 +381,7 @@ test('composerAction: what the primary button does', () => {
   assert.equal(composerAction(idle, 'operate', '  ', false), 'none');
   assert.equal(composerAction(idle, 'operate', 'do it', false), 'start');
   assert.equal(composerAction(idle, 'ask', 'why', false), 'ask');
-  assert.equal(composerAction(idle, 'ask', 'why', true), 'none');
+  assert.equal(composerAction(idle, 'ask', 'why', true), 'ask'); // queued behind the streaming answer
   const busy = { ...idle, running: true };
   assert.equal(composerAction(busy, 'ask', 'x', false), 'pause');
 });
@@ -464,4 +464,11 @@ test('socket: a bridged session polls with no auth header at all, nothing secret
   }
   s.close();
   srv.release();
+});
+
+test('a question typed while an answer streams is queued, not dropped', () => {
+  const s = initialAiState;
+  assert.equal(composerAction(s, 'ask', 'next one', true), 'ask');
+  assert.equal(composerAction(s, 'ask', '', true), 'none');
+  assert.equal(composerAction(s, 'operate', 'do it', true), 'none');
 });

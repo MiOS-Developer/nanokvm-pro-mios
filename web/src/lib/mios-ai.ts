@@ -834,7 +834,7 @@ export function splitNdjson(buffer: string): { events: unknown[]; rest: string }
 export type AiAction = 'start' | 'pause' | 'answer' | 'ask' | 'none';
 
 export function composerAction(state: AiState, mode: 'operate' | 'ask', text: string, asking: boolean): AiAction {
-  if (asking) return 'none';
+  if (asking) return mode === 'ask' && !state.running && text.trim() ? 'ask' : 'none';
   if (state.running) {
     if (state.waiting) return text.trim() ? 'answer' : 'none';
     return 'pause';

@@ -347,6 +347,7 @@ export const AiPanel = () => {
             {state.round !== null && state.maxRounds !== null && state.running
               ? ` · ${t('mios.ai.round', { round: state.round, max: state.maxRounds })}`
               : ''}
+            {ai.queued.length ? ` · ${t('mios.ai.queued', { count: ai.queued.length })}` : ''}
           </span>
           <span className="mios-grow" />
           <span className="mios-ai-endpoint" data-state={ai.endpoint}>

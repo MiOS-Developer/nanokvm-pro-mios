@@ -41,6 +41,8 @@ export type AiSnapshot = {
   socket: boolean;
   endpoint: 'unknown' | 'ok' | 'down';
   asking: boolean;
+  // questions typed while an answer is still streaming; asked in order
+  queued: { text: string; withScreen: boolean }[];
   ai: AiState;
   term: TermState;
 };
@@ -54,6 +56,7 @@ let snap: AiSnapshot = {
   socket: false,
   endpoint: 'unknown',
   asking: false,
+  queued: [],
   ai: initialAiState,
   term: { state: 'off', reason: '' }
 };
@@ -138,7 +141,7 @@ async function json(path: string, body?: unknown): Promise<Record<string, unknow
 
 function goOffline(reason: string, conn: AiConn = 'offline') {
   dropSocket();
-  set({ conn, reason, socket: false, asking: false });
+  set({ conn, reason, socket: false, asking: false, queued: [] });
   dispatch({ type: 'socket', connected: false });
   scheduleRetry(conn);
 }
@@ -372,7 +375,11 @@ export const miosAi = {
   },
   async ask(prompt: string, withScreen: boolean) {
     const text = prompt.trim();
-    if (!text || snap.asking) return;
+    if (!text) return;
+    if (snap.asking) {
+      set({ queued: [...snap.queued, { text, withScreen }] });
+      return;
+    }
     const history = snap.ai.items
       .flatMap((it) =>
         it.kind === 'user'
@@ -419,7 +426,9 @@ export const miosAi = {
       dispatch({ type: 'ask', ev: { t: 'error', text: 'MiOS AI: ' + String((e as Error)?.message ?? e) } });
     } finally {
       dispatch({ type: 'ask-end', failed, at: Date.now() });
-      set({ asking: false });
+      const [next, ...rest] = snap.queued;
+      set({ asking: false, queued: rest });
+      if (next) void miosAi.ask(next.text, next.withScreen);
     }
   },
   // GET / POST /settings (the app's own settings; keys the SSOT sets come back in ssot_locked)

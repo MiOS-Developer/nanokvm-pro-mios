@@ -42,6 +42,7 @@ const en = {
         askMiosAi: 'Ask MiOS AI',
         includeScreen: 'include screen',
         round: 'round {{round}} of {{max}}',
+        queued: '{{count}} more queued',
         conversation: 'Conversation',
         empty: 'Describe what to do on the attached desktop, or ask MiOS AI a question.',
         placeholderOperate: 'Describe what to do on the attached desktop…',
