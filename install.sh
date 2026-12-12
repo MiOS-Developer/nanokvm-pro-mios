@@ -9,6 +9,10 @@
 #                           usbdev.sh stop, so no USB gadget teardown, no KVM
 #                           watchdog reset, virtual media stays mounted.
 #   sh install.sh hot-rollback  the same, restoring the newest backup's binary
+#   sh install.sh web       back up, swap ONLY the web UI in /kvmapp AND in the
+#                           running /dev/shm copy (the one actually served). No
+#                           restart: browsers pick it up on reload.
+#   sh install.sh web-rollback  the same, restoring the newest web backup
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 APP=/kvmapp/server
@@ -64,5 +68,26 @@ hot|hot-rollback)
   echo "server pid now: ${new:-none} after ${i}s"; systemctl is-active nanokvm.service
   ls /sys/class/udc/*/state >/dev/null 2>&1 && cat /sys/class/udc/*/state
   ;;
-*) echo "usage: $0 check|install|rollback|hot|hot-rollback"; exit 2 ;;
+web|web-rollback)
+  SHM=/dev/shm/kvmapp/server
+  WBK=/root/mios-web-backup
+  if [ "$mode" = web ]; then
+    ts=$(date -u +%Y%m%dT%H%M%SZ); bk="$WBK/$ts"; mkdir -p "$bk"
+    [ -d "$APP/web" ] && cp -a "$APP/web" "$bk/web"
+    [ -d "$SHM/web" ] && cp -a "$SHM/web" "$bk/web-shm"
+    echo "backup: $bk"
+    src=$(mktemp -d); tar xzf "$HERE/web-dist.tar.gz" -C "$src"; src="$src/dist"
+  else
+    bk=$(ls -1d "$WBK"/*/ | tail -1); src="$bk/web"; echo "restoring $src"
+  fi
+  [ -f "$src/index.html" ] || { echo "no index.html in $src"; exit 3; }
+  for d in "$APP" "$SHM"; do
+    [ -d "$d" ] || continue
+    rm -rf "$d/web.new" && cp -a "$src" "$d/web.new" && rm -rf "$d/web" && mv "$d/web.new" "$d/web"
+  done
+  sync
+  for d in "$APP" "$SHM"; do [ -f "$d/web/index.html" ] && echo "$d/web: $(grep -o 'assets/index-[^"]*\.js' "$d/web/index.html" | head -1)"; done
+  curl -sk https://127.0.0.1/ | grep -o 'assets/index-[^"]*\.js' | head -1 | sed 's/^/served: /' || true
+  ;;
+*) echo "usage: $0 check|install|rollback|hot|hot-rollback|web|web-rollback"; exit 2 ;;
 esac
