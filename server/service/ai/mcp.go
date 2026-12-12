@@ -148,6 +148,10 @@ func pressKeysHandler(remote *Remote, limiter *toolRateLimiter) mcp.ToolHandlerF
 
 func absolutePoint(x, y *float64, space string) (float64, float64, error) {
 	space = normalizedMode(space, "content")
+	switch space { // what models write for the frame they were shown
+	case "screen", "screenshot", "frame", "normalized", "normalised", "relative", "image", "display", "viewport":
+		space = "content"
+	}
 	if space != "content" && space != "source" {
 		return 0, 0, fmt.Errorf("unknown coordinate space: %s", space)
 	}

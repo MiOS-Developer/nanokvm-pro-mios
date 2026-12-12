@@ -1,6 +1,9 @@
 package ai
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 type typeChar struct {
 	modifiers int
@@ -89,7 +92,79 @@ var keyCodeMap = map[string]byte{
 	"MediaRewind": 0xfa, "MediaFastForward": 0xfb,
 }
 
+// keyAliases maps the names models and people write ("ctrl", "PAGE_DOWN", "win") to KeyboardEvent.code names.
+// Keys are compared lower case with "_", "-" and spaces removed.
+var keyAliases = map[string]string{
+	"ctrl": "ControlLeft", "control": "ControlLeft", "lctrl": "ControlLeft", "rctrl": "ControlRight",
+	"shift": "ShiftLeft", "lshift": "ShiftLeft", "rshift": "ShiftRight",
+	"alt": "AltLeft", "option": "AltLeft", "lalt": "AltLeft", "ralt": "AltRight", "altgr": "AltRight",
+	"meta": "MetaLeft", "super": "MetaLeft", "win": "MetaLeft", "windows": "MetaLeft", "cmd": "MetaLeft",
+	"command": "MetaLeft", "logo": "MetaLeft",
+	"enter": "Enter", "return": "Enter", "esc": "Escape", "escape": "Escape", "tab": "Tab", "space": "Space",
+	"spacebar": "Space", "backspace": "Backspace", "bksp": "Backspace", "del": "Delete", "delete": "Delete",
+	"ins": "Insert", "insert": "Insert", "home": "Home", "end": "End",
+	"pageup": "PageUp", "pgup": "PageUp", "pagedown": "PageDown", "pgdn": "PageDown", "pgdown": "PageDown",
+	"up": "ArrowUp", "down": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight",
+	"arrowup": "ArrowUp", "arrowdown": "ArrowDown", "arrowleft": "ArrowLeft", "arrowright": "ArrowRight",
+	"capslock": "CapsLock", "printscreen": "PrintScreen", "prtsc": "PrintScreen", "menu": "ContextMenu",
+	"minus": "Minus", "-": "Minus", "equal": "Equal", "=": "Equal", ",": "Comma", ".": "Period",
+	"/": "Slash", ";": "Semicolon", "'": "Quote", "`": "Backquote", "[": "BracketLeft", "]": "BracketRight",
+	"\\": "Backslash",
+}
+
+// normalizeKey turns one written key name into a KeyboardEvent.code name; an exact code name stays as it is.
+func normalizeKey(key string) string {
+	if _, ok := keyCodeMap[key]; ok {
+		return key
+	}
+	if _, ok := modifierMap[key]; ok {
+		return key
+	}
+	k := strings.ToLower(strings.TrimSpace(key))
+	if len(k) > 1 {
+		k = strings.NewReplacer("_", "", "-", "", " ", "").Replace(k)
+	}
+	if code, ok := keyAliases[k]; ok {
+		return code
+	}
+	if len(k) == 1 && k[0] >= 'a' && k[0] <= 'z' {
+		return "Key" + strings.ToUpper(k)
+	}
+	if len(k) == 1 && k[0] >= '0' && k[0] <= '9' {
+		return "Digit" + k
+	}
+	if len(k) >= 2 && len(k) <= 3 && k[0] == 'f' {
+		if name := "F" + k[1:]; keyCodeMap[name] != 0 {
+			return name
+		}
+	}
+	for name := range keyCodeMap {
+		if strings.EqualFold(name, key) {
+			return name
+		}
+	}
+	return key
+}
+
+// normalizeKeys also splits a combo written as one string ("Ctrl+A").
+func normalizeKeys(keys []string) []string {
+	out := make([]string, 0, len(keys))
+	for _, key := range keys {
+		parts := []string{key}
+		if len(key) > 1 && strings.Contains(key, "+") {
+			parts = strings.Split(key, "+")
+		}
+		for _, part := range parts {
+			if strings.TrimSpace(part) != "" || part == " " {
+				out = append(out, normalizeKey(part))
+			}
+		}
+	}
+	return out
+}
+
 func buildKeyComboReport(keys []string) ([]byte, error) {
+	keys = normalizeKeys(keys)
 	report := make([]byte, 8)
 	seenKeys := make(map[byte]struct{})
 	keyIndex := 2
