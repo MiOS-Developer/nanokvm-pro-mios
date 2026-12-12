@@ -63,6 +63,7 @@ const en = {
         effortHint: 'How long a task may run: up to {{rounds}} rounds now',
         effortLevel: { low: 'Low effort', medium: 'Medium effort', high: 'High effort', max: 'Max effort' },
         conversation: 'Conversation',
+        newBelow: 'New below',
         empty: 'Describe what to do on the attached desktop, or ask MiOS AI a question.',
         placeholderOperate: 'Describe what to do on the attached desktop…',
         placeholderAsk: 'Ask MiOS AI (agents, tools and skills run on MiOS)…',

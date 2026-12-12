@@ -1,6 +1,7 @@
 import { FormEvent, KeyboardEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import {
+  ArrowDownIcon,
   CloudOffIcon,
   PauseIcon,
   PlayIcon,
@@ -348,10 +349,20 @@ export const AiPanel = () => {
 
   // keep the newest message and streaming thinking in view, unless the reader scrolled up
   const stuck = useRef(true);
+  // something new arrived below while the reader was scrolled up: show a "new below" marker
+  const [newBelow, setNewBelow] = useState(false);
   useEffect(() => {
     const el = listRef.current;
-    if (el && stuck.current) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    if (stuck.current) el.scrollTop = el.scrollHeight;
+    else setNewBelow(true);
   }, [state.items]);
+  function toNewest() {
+    const el = listRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    stuck.current = true;
+    setNewBelow(false);
+  }
 
   if (ai.conn !== 'online') {
     return <AiOffline conn={ai.conn} reason={ai.reason} />;
@@ -564,6 +575,7 @@ export const AiPanel = () => {
         onScroll={(e) => {
           const el = e.currentTarget;
           stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+          if (stuck.current) setNewBelow(false);
         }}
         className="mios-ai-list" aria-live="polite" aria-label={t('mios.ai.conversation')}>
         {state.items.length === 0 && (
@@ -575,6 +587,11 @@ export const AiPanel = () => {
         {state.items.map((item) => (
           <Item key={item.id} item={item} onOperate={operate} />
         ))}
+        {newBelow && (
+          <button type="button" className="mios-ctl mios-ctl-outline mios-ai-new-below" onClick={toNewest}>
+            <ArrowDownIcon size={12} /> {t('mios.ai.newBelow')}
+          </button>
+        )}
       </div>
 
       <div className="mios-card mios-ai-composer">

@@ -526,6 +526,9 @@ function applyTaskUpdate(state: AiState, raw: unknown): AiState {
   const waiting = status === 'paused' || status === 'waiting_for_user';
   next = {
     ...next,
+    // each step carries the engine's round (AI Mode 4.9.4+), so the header counts up during the run
+    round: typeof data.current_round === 'number' ? data.current_round : next.round,
+    maxRounds: typeof data.max_rounds === 'number' ? data.max_rounds : next.maxRounds,
     phase: outcome ? 'idle' : waiting ? 'paused' : status === 'running' ? 'agent' : next.phase,
     owner: status === 'waiting_for_user' || outcome ? 'human' : next.owner,
     waiting,

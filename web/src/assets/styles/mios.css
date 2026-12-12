@@ -964,6 +964,14 @@ body.mios-sizing .mios-panel {
   gap: var(--mios-inset);
   padding: var(--mios-inset) 2px;
 }
+/* "new below": sits on the list's bottom edge while newer messages are out of view */
+.mios-ai-new-below {
+  position: sticky;
+  bottom: 0;
+  align-self: center;
+  margin-top: auto;
+  z-index: 1;
+}
 .mios-ai-empty {
   margin: auto;
   display: flex;
