@@ -48,7 +48,7 @@ const en = {
         deny: 'Deny',
         allowTool: 'Allow MiOS AI to run',
         toolsUsed: 'Tools used: {{count}}',
-        toolState: { ok: 'done', waiting: 'waiting for you', refused: 'refused', failed: 'failed' },
+        toolState: { ok: 'done', waiting: 'waiting for you', running: 'running', refused: 'refused', failed: 'failed' },
         always: 'Always',
         alwaysHint: 'Run it, and let this tool run without asking for the rest of this task',
         access: 'Tool access',

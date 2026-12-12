@@ -246,7 +246,7 @@ const FollowBox = ({ className, follow, children }: { className: string; follow:
 const ToolsUsed = ({ tools, live, startOpen = false }: { tools?: AiToolUse[]; live: boolean; startOpen?: boolean }) => {
   const { t } = useTranslation();
   if (!tools || tools.length === 0) return null;
-  const running = [...tools].reverse().find((u) => u.state === 'waiting');
+  const running = [...tools].reverse().find((u) => u.state === 'waiting' || u.state === 'running');
   const last = tools[tools.length - 1];
   const failed = tools.some((u) => u.state === 'failed' || u.state === 'refused');
   const emit = running ? `${running.name}${running.args ? ' ' + running.args : ''}` : last.name;
@@ -263,7 +263,7 @@ const ToolsUsed = ({ tools, live, startOpen = false }: { tools?: AiToolUse[]; li
       <ol className="mios-ai-steps">
         {tools.map((u, i) => (
           <li key={i} className="mios-ai-step">
-            <span className={clsx('mios-ind', u.state === 'ok' ? 'ok' : u.state === 'waiting' ? 'run' : 'warn')} aria-hidden="true" />
+            <span className={clsx('mios-ind', u.state === 'ok' ? 'ok' : u.state === 'waiting' || u.state === 'running' ? 'run' : 'warn')} aria-hidden="true" />
             <details className="mios-ai-tool">
               <summary>
                 <code>{u.name}</code> {u.args && <span className="mios-ai-tool-args">{u.args}</span>} ·{' '}

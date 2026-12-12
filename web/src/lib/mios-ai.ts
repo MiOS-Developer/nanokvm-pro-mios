@@ -369,7 +369,12 @@ export type AiRunStatus = 'working' | 'observing' | 'awaiting_operator' | 'pause
 export type AiStepState = 'run' | 'ok' | 'warn';
 export type AiStep = { label: string; state: AiStepState; detail?: string };
 // an MCP tool the agent used (Operate): name, arguments, outcome and result text
-export type AiToolUse = { name: string; args: string; state: 'ok' | 'waiting' | 'refused' | 'failed'; result: string };
+export type AiToolUse = {
+  name: string;
+  args: string;
+  state: 'ok' | 'waiting' | 'running' | 'refused' | 'failed';
+  result: string;
+};
 
 export type AiItem =
   | { id: number; kind: 'user'; text: string }
@@ -449,6 +454,8 @@ export type AiEvent =
   | { type: 'ask-resume'; id: string; answer: string };
 
 const LIMIT_TEXT = 12000;
+// A model's thinking and answer are shown whole: a cap that keeps the head made long local thinking just stop.
+const LIMIT_THOUGHT = 400000;
 const LIMIT_LINE = 400;
 const MAX_ITEMS = 200;
 const MAX_LOG = 300;
@@ -606,7 +613,7 @@ function applyTaskUpdate(state: AiState, raw: unknown): AiState {
     answer = cleanText(why, LIMIT_LINE);
   }
 
-  const thinking = typeof data.thinking === 'string' && data.thinking.trim() ? cleanText(data.thinking, LIMIT_TEXT) : run.thinking;
+  const thinking = typeof data.thinking === 'string' && data.thinking.trim() ? cleanText(data.thinking, LIMIT_THOUGHT) : run.thinking;
   const used = Array.isArray(data.tool_uses) ? data.tool_uses.map(toolUse).filter((u): u is AiToolUse => u !== null) : [];
 
   return replaceAt(next, at, {
@@ -622,7 +629,7 @@ function applyTaskUpdate(state: AiState, raw: unknown): AiState {
   });
 }
 
-const TOOL_STATES = ['ok', 'waiting', 'refused', 'failed'];
+const TOOL_STATES = ['ok', 'waiting', 'running', 'refused', 'failed'];
 
 // the Ask turn whose tool call waits for the operator, if any
 export function waitingAsk(state: AiState): { id: string; call: string } | null {
@@ -737,10 +744,22 @@ function applyAsk(state: AiState, raw: unknown): AiState {
     case 'reasoning':
       return replaceAt(state, at, {
         ...turn,
-        reasoning: cleanText(turn.reasoning + cleanText(ev.text, LIMIT_TEXT), LIMIT_TEXT)
+        reasoning: cleanText(turn.reasoning + cleanText(ev.text, LIMIT_TEXT), LIMIT_THOUGHT)
       });
     case 'status': {
       const label = cleanText([ev.emoji, ev.label || ev.detail].filter(Boolean).join(' ').trim(), LIMIT_LINE);
+      // MiOS AI's own server-side tools (agent-pipe's tool / tool_done statuses) go to the Tools banner
+      const tools = turn.tools ?? [];
+      const open = tools.length && tools[tools.length - 1].state === 'running' ? tools.length - 1 : -1;
+      if (ev.emoji === '\u{1F6E0}\u{FE0F}' || ev.emoji === '\u{1F6E0}') {
+        const name = cleanText(ev.detail || ev.label, 120) || 'tool';
+        return replaceAt(state, at, { ...turn, tools: [...tools, { name, args: '', state: 'running' as const, result: '' }].slice(-40) });
+      }
+      if (open >= 0 && ev.done && (ev.emoji === '\u2705' || ev.emoji === '\u{1F605}')) {
+        const done = tools.slice();
+        done[open] = { ...done[open], state: ev.emoji === '\u2705' ? 'ok' : 'failed', result: cleanText(ev.detail, LIMIT_LINE) };
+        return replaceAt(state, at, { ...turn, tools: done });
+      }
       if (!ev.done) {
         return label ? replaceAt(state, at, { ...turn, steps: addStep(turn.steps, { label, state: 'run' }) }) : state;
       }
@@ -776,7 +795,7 @@ function applyAsk(state: AiState, raw: unknown): AiState {
       return replaceAt(state, at, {
         ...turn,
         steps: closeSteps(turn.steps, 'ok'),
-        answer: cleanText(turn.answer + cleanText(ev.text, LIMIT_TEXT), LIMIT_TEXT)
+        answer: cleanText(turn.answer + cleanText(ev.text, LIMIT_TEXT), LIMIT_THOUGHT)
       });
     case 'error':
       return replaceAt(state, at, {
