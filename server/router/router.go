@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"NanoKVM-Server/middleware"
+
 	"github.com/gin-gonic/contrib/static"
 	"github.com/gin-gonic/gin"
 	log "github.com/sirupsen/logrus"
@@ -25,6 +27,7 @@ func web(r *gin.Engine) {
 	execDir := filepath.Dir(execPath)
 	webPath := fmt.Sprintf("%s/web", execDir)
 
+	r.Use(middleware.RevalidatePage())
 	r.Use(static.Serve("/", static.LocalFile(webPath, true)))
 
 	r.GET("/kvm", func(c *gin.Context) {
