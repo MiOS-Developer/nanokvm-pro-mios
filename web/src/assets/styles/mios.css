@@ -1103,6 +1103,33 @@ body.mios-sizing .mios-panel {
   white-space: nowrap;
   opacity: 0.75;
 }
+/* MiOS chat-style banners: collapsed strip, newest line emitted live beside the title */
+.mios-ai-banner + .mios-ai-banner {
+  margin-top: 3px;
+}
+.mios-ai-banner-title {
+  flex: none;
+  white-space: nowrap;
+}
+.mios-ai-banner.live:not([open]) .mios-ai-think-now {
+  background: linear-gradient(90deg, var(--mios-subtle) 0%, var(--mios-fg) 50%, var(--mios-subtle) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: mios-ai-emit 2.4s linear infinite;
+}
+@keyframes mios-ai-emit {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mios-ai-banner.live:not([open]) .mios-ai-think-now {
+    animation: none;
+    color: inherit;
+    background: none;
+  }
+}
 .mios-ai-trace {
   max-height: calc(var(--mios-bar) * 10);
   overflow: auto;

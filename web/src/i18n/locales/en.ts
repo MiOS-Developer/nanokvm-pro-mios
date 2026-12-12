@@ -30,6 +30,7 @@ const en = {
         steps_other: '{{count}} steps',
         thinking: 'Thinking…',
         thoughtFor: 'Thought for {{seconds}} s',
+        thought: 'Thought',
         stoppedAfter: 'Stopped after {{seconds}} s',
         noAnswer: '(no answer)',
         operate: 'Operate',

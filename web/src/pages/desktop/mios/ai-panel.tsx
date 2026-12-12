@@ -45,8 +45,13 @@ const Item = ({ item, onOperate }: { item: AiItem; onOperate: (task: string) => 
   }
 
   if (item.kind === 'run') {
+    const runLive = !item.finished && item.status !== 'paused';
+    const lastStep = item.steps.length ? item.steps[item.steps.length - 1] : undefined;
+    const runEmit =
+      lastLine(item.thinking) || (item.thoughts.length ? item.thoughts[item.thoughts.length - 1] : '') || lastStep?.label || '';
+    const hasTrace = !!item.thinking || item.thoughts.length > 0 || item.steps.length > 0;
     return (
-      <section className="mios-bubble mios-bubble-ai" aria-label={t('mios.ai.agentReply')}>
+      <section className="mios-bubble mios-bubble-ai mios-ai-turn" aria-label={t('mios.ai.agentReply')}>
         <div className="mios-ai-run-head" role="status">
           <span
             className={clsx(
@@ -56,36 +61,36 @@ const Item = ({ item, onOperate }: { item: AiItem; onOperate: (task: string) => 
             aria-hidden="true"
           />
           <span>{t(`mios.ai.run.${item.status}`)}</span>
-          <span className="mios-ai-run-count">
-            {item.steps.length > 0 && t('mios.ai.steps', { count: item.steps.length })}
-          </span>
         </div>
-        {item.thinking && (
-          <details className="mios-ai-think" open={!item.finished}>
-            <summary>
-              <span className="mios-ind ok" aria-hidden="true" />
-              <span>{t('mios.ai.thinking')}</span>
-            </summary>
-            <FollowBox className="mios-ai-trace" follow={item.thinking}>
-              <div className="mios-ai-thought">{item.thinking}</div>
-            </FollowBox>
-          </details>
+        {hasTrace && (
+          <Banner
+            live={runLive}
+            state={item.finished ? (item.status === 'done' ? 'ok' : 'warn') : runLive ? 'run' : 'warn'}
+            title={
+              (runLive ? t('mios.ai.thinking') : t('mios.ai.thought')) +
+              (item.steps.length > 0 ? ` · ${t('mios.ai.steps', { count: item.steps.length })}` : '')
+            }
+            emit={runEmit}
+            follow={(item.thinking?.length ?? 0) + item.thoughts.length + item.steps.length}
+          >
+            {item.thinking && <div className="mios-ai-thought">{item.thinking}</div>}
+            {item.thoughts.length > 0 && (
+              <ul className="mios-ai-thoughts">
+                {item.thoughts.map((x, i) => (
+                  <li key={i}>{x}</li>
+                ))}
+              </ul>
+            )}
+            {item.steps.length > 0 && (
+              <ol className="mios-ai-steps" aria-label={t('mios.ai.progress')}>
+                {item.steps.map((s, i) => (
+                  <Step key={i} step={s} />
+                ))}
+              </ol>
+            )}
+          </Banner>
         )}
-        <ToolsUsed tools={item.tools} open={!item.finished} />
-        {item.thoughts.length > 0 && (
-          <ul className="mios-ai-thoughts">
-            {item.thoughts.map((x, i) => (
-              <li key={i}>{x}</li>
-            ))}
-          </ul>
-        )}
-        {item.steps.length > 0 && (
-          <ol className="mios-ai-steps" aria-label={t('mios.ai.progress')}>
-            {item.steps.map((s, i) => (
-              <Step key={i} step={s} />
-            ))}
-          </ol>
-        )}
+        <ToolsUsed tools={item.tools} live={runLive} />
         {item.question && (
           <div className="mios-ai-question">
             <strong>{t('mios.ai.question')}</strong> {item.question}
@@ -100,41 +105,41 @@ const Item = ({ item, onOperate }: { item: AiItem; onOperate: (task: string) => 
     );
   }
 
-  // an Ask turn: Thinking (reasoning + tool / agent steps), then the answer
+  // an Ask turn: a Thinking banner (reasoning + agent steps), a Tools banner, then the answer
   const seconds = Math.max(1, Math.round(((item.endedAt ?? Date.now()) - item.startedAt) / 1000));
   const tasks = (item.answer.match(/^\s*OPERATE:\s*(.+)$/gim) ?? [])
     .map((l) => l.replace(/^\s*OPERATE:\s*/i, '').trim())
     .filter(Boolean);
   const prose = tasks.length ? item.answer.replace(/^\s*OPERATE:.*$/gim, '').trim() : item.answer;
   const live = !item.finished ? [...item.steps].reverse().find((s) => s.state === 'run') : undefined;
+  const askEmit = lastLine(item.reasoning) || live?.label || '';
 
   return (
     <section className="mios-bubble mios-bubble-ai mios-ai-turn" aria-label={t('mios.ai.agentReply')}>
       {(item.reasoning || item.steps.length > 0 || !item.finished) && (
-        <details className="mios-ai-think" open={!item.finished || item.failed}>
-          <summary>
-            <span className={clsx('mios-ind', item.finished ? (item.failed ? 'warn' : 'ok') : 'run')} aria-hidden="true" />
-            <span>
-              {item.finished
-                ? t(item.failed ? 'mios.ai.stoppedAfter' : 'mios.ai.thoughtFor', { seconds })
-                : t('mios.ai.thinking')}
-              {item.steps.length > 0 && ` · ${t('mios.ai.steps', { count: item.steps.length })}`}
-            </span>
-            {live && <span className="mios-ai-think-now">{live.label}</span>}
-          </summary>
-          <FollowBox className="mios-ai-trace" follow={item.reasoning.length + item.steps.length}>
-            {item.reasoning && <div className="mios-ai-thought">{item.reasoning}</div>}
-            {item.steps.length > 0 && (
-              <ol className="mios-ai-steps">
-                {item.steps.map((s, i) => (
-                  <Step key={i} step={s} />
-                ))}
-              </ol>
-            )}
-          </FollowBox>
-        </details>
+        <Banner
+          live={!item.finished}
+          state={item.finished ? (item.failed ? 'warn' : 'ok') : 'run'}
+          startOpen={item.failed}
+          title={
+            (item.finished
+              ? t(item.failed ? 'mios.ai.stoppedAfter' : 'mios.ai.thoughtFor', { seconds })
+              : t('mios.ai.thinking')) + (item.steps.length > 0 ? ` · ${t('mios.ai.steps', { count: item.steps.length })}` : '')
+          }
+          emit={askEmit}
+          follow={item.reasoning.length + item.steps.length}
+        >
+          {item.reasoning && <div className="mios-ai-thought">{item.reasoning}</div>}
+          {item.steps.length > 0 && (
+            <ol className="mios-ai-steps">
+              {item.steps.map((s, i) => (
+                <Step key={i} step={s} />
+              ))}
+            </ol>
+          )}
+        </Banner>
       )}
-      <ToolsUsed tools={item.tools} open={!item.finished || !!item.confirm} />
+      <ToolsUsed tools={item.tools} live={!item.finished} startOpen={!!item.confirm} />
       {item.confirm && <AskConfirm confirm={item.confirm} />}
       {prose && <div className="mios-ai-answer">{prose}</div>}
       {item.finished && !item.failed && !item.answer && <div className="mios-ai-answer">{t('mios.ai.noAnswer')}</div>}
@@ -151,6 +156,65 @@ const Item = ({ item, onOperate }: { item: AiItem; onOperate: (task: string) => 
         </div>
       )}
     </section>
+  );
+};
+
+// The newest non-empty line of streaming text: what a collapsed banner shows live
+function lastLine(text?: string): string {
+  if (!text) return '';
+  const lines = text.split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const l = lines[i].trim();
+    if (l) return l;
+  }
+  return '';
+}
+
+// A collapsed-by-default strip, the way the MiOS chat shows thinking and tools: a title,
+// the newest line emitted live beside it while it runs, and the full trace on click.
+// Open/closed is the reader's choice; streaming never reopens or closes it.
+const Banner = ({
+  title,
+  emit,
+  live,
+  state,
+  follow,
+  startOpen = false,
+  className,
+  children
+}: {
+  title: string;
+  emit?: string;
+  live: boolean;
+  state: 'run' | 'ok' | 'warn';
+  follow: unknown;
+  startOpen?: boolean;
+  className?: string;
+  children: ReactNode;
+}) => {
+  const [open, setOpen] = useState(startOpen);
+  useEffect(() => {
+    if (startOpen) setOpen(true);
+  }, [startOpen]);
+  return (
+    <details
+      className={clsx('mios-ai-think', 'mios-ai-banner', live && 'live', className)}
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary>
+        <span className={clsx('mios-ind', state)} aria-hidden="true" />
+        <span className="mios-ai-banner-title">{title}</span>
+        {!open && emit && (
+          <span className="mios-ai-think-now" aria-live={live ? 'polite' : undefined}>
+            {emit}
+          </span>
+        )}
+      </summary>
+      <FollowBox className="mios-ai-trace" follow={follow}>
+        {children}
+      </FollowBox>
+    </details>
   );
 };
 
@@ -177,16 +241,25 @@ const FollowBox = ({ className, follow, children }: { className: string; follow:
   );
 };
 
-// MCP tools a turn used: name, arguments, outcome; the result opens on click
-const ToolsUsed = ({ tools, open }: { tools?: AiToolUse[]; open: boolean }) => {
+// Tools a turn used, in their own banner under the thinking: collapsed, it emits the
+// tool running now (or the last one); open, every call is its own dropdown with its result
+const ToolsUsed = ({ tools, live, startOpen = false }: { tools?: AiToolUse[]; live: boolean; startOpen?: boolean }) => {
   const { t } = useTranslation();
   if (!tools || tools.length === 0) return null;
+  const running = [...tools].reverse().find((u) => u.state === 'waiting');
+  const last = tools[tools.length - 1];
+  const failed = tools.some((u) => u.state === 'failed' || u.state === 'refused');
+  const emit = running ? `${running.name}${running.args ? ' ' + running.args : ''}` : last.name;
   return (
-    <details className="mios-ai-think" open={open}>
-      <summary>
-        <span className="mios-ind ok" aria-hidden="true" />
-        <span>{t('mios.ai.toolsUsed', { count: tools.length })}</span>
-      </summary>
+    <Banner
+      className="mios-ai-tools"
+      live={live}
+      state={running ? 'run' : failed ? 'warn' : 'ok'}
+      startOpen={startOpen}
+      title={t('mios.ai.toolsUsed', { count: tools.length })}
+      emit={emit}
+      follow={tools.length}
+    >
       <ol className="mios-ai-steps">
         {tools.map((u, i) => (
           <li key={i} className="mios-ai-step">
@@ -201,7 +274,7 @@ const ToolsUsed = ({ tools, open }: { tools?: AiToolUse[]; open: boolean }) => {
           </li>
         ))}
       </ol>
-    </details>
+    </Banner>
   );
 };
 
