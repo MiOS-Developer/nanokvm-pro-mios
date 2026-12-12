@@ -9,7 +9,7 @@ import { Drawer } from 'vaul';
 import 'react-simple-keyboard/build/css/index.css';
 import '@/assets/styles/keyboard.css';
 
-import { ConfigProvider, Segmented, Select, theme } from 'antd';
+import { Segmented, Select } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from 'react-responsive';
 
@@ -291,7 +291,11 @@ export const VirtualKeyboard = ({ docked = false }: VirtualKeyboardProps) => {
     if (!isKeyboardOpen) return null;
 
     return (
-      <div className="mios-keyboard-dock mios-glass" role="region" aria-label={t('keyboard.virtual')}>
+      <div
+        className="mios-keyboard-dock mios-glass"
+        role="region"
+        aria-label={t('keyboard.virtual')}
+      >
         <div className="mios-phead">
           <span className="mios-title">{t('keyboard.virtual')}</span>
           {selectors}
@@ -341,41 +345,39 @@ export const VirtualKeyboard = ({ docked = false }: VirtualKeyboardProps) => {
     );
   }
 
+  // small screens: the same glass keyboard, in a bottom drawer over the stream
   return (
     <Drawer.Root open={isKeyboardOpen} onOpenChange={setIsKeyboardOpen} modal={false}>
       <Drawer.Portal>
         <Drawer.Content
           className={clsx(
-            'fixed bottom-0 left-0 right-0 z-[999] mx-auto overflow-hidden rounded bg-white outline-none',
+            'mios-kbd-drawer fixed bottom-0 left-0 right-0 z-[999] mx-auto outline-none',
             isBigScreen ? 'w-[820px]' : 'w-[650px]'
           )}
         >
-          <Drawer.Title className="m-0">
-            <div className="flex items-center justify-between px-3 py-2">
-              <ConfigProvider
-                theme={{
-                  algorithm: theme.defaultAlgorithm
-                }}
-              >
+          <div
+            className="mios-keyboard-dock mios-glass"
+            role="region"
+            aria-label={t('keyboard.virtual')}
+          >
+            <Drawer.Title asChild>
+              <div className="mios-phead">
+                <span className="mios-title">{t('keyboard.virtual')}</span>
                 {selectors}
-              </ConfigProvider>
-
-              <div className="flex w-[100px] items-center justify-end">
-                <div
-                  className="flex h-[20px] w-[20px] cursor-pointer items-center justify-center rounded text-neutral-600 hover:bg-neutral-300 hover:text-white"
+                <button
+                  type="button"
+                  className="mios-icon-btn"
+                  aria-label={t('mios.keyboard.close')}
                   onClick={() => setIsKeyboardOpen(false)}
                 >
-                  <XIcon size={18} />
-                </div>
+                  <XIcon size={16} />
+                </button>
               </div>
-            </div>
-          </Drawer.Title>
+            </Drawer.Title>
 
-          <div className="h-px flex-shrink-0 border-b bg-neutral-300" />
-
-          {keyboards}
+            {keyboards}
+          </div>
         </Drawer.Content>
-        <Drawer.Overlay />
       </Drawer.Portal>
     </Drawer.Root>
   );

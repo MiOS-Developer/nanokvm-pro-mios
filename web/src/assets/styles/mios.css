@@ -27,16 +27,16 @@
 /* @mios-ssot-defaults begin (generated from MIOS_SSOT_DEFAULTS; do not edit by hand) */
 :root {
   --mios-bg: #282262;
-  --mios-fg: #E7DFD3;
-  --mios-accent: #1A407F;
-  --mios-accent-bright: #3D6BA8;
-  --mios-cursor: #F35C15;
-  --mios-success: #3E7765;
-  --mios-warning: #F35C15;
-  --mios-error: #DC271B;
-  --mios-info: #1A407F;
-  --mios-muted: #948E8E;
-  --mios-subtle: #B7C9D7;
+  --mios-fg: #e7dfd3;
+  --mios-accent: #1a407f;
+  --mios-accent-bright: #3d6ba8;
+  --mios-cursor: #f35c15;
+  --mios-success: #3e7765;
+  --mios-warning: #f35c15;
+  --mios-error: #dc271b;
+  --mios-info: #1a407f;
+  --mios-muted: #948e8e;
+  --mios-subtle: #b7c9d7;
   --mios-bar: 28px;
   --mios-inset: 6px;
   --mios-gap: 8px;
@@ -82,8 +82,8 @@
   --mios-tint: color-mix(in srgb, #282262 8%, transparent);
   --mios-specular-angle: 0deg;
   --mios-specular-alpha: 50%;
-  --mios-specular-color: #E7DFD3;
-  --mios-fresnel-color: color-mix(in srgb, #B7C9D7 36%, transparent);
+  --mios-specular-color: #e7dfd3;
+  --mios-fresnel-color: color-mix(in srgb, #b7c9d7 36%, transparent);
   --mios-edge-width: 8px;
   --mios-bevel-size: 10px;
   --mios-bevel-shade: rgba(0, 0, 0, 0.24);
@@ -93,8 +93,8 @@
   --mios-shadow-spread: 10.08px;
   --mios-shadow-blur: 20.16px;
   --mios-edge-slice: 28;
-  --mios-edge-light: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2257%22%20height%3D%2257%22%3E%3CradialGradient%20id%3D%22ring%22%3E%3Cstop%20offset%3D%220.6491%22%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%220.6842%22%20stop-opacity%3D%220.0486%22%2F%3E%3Cstop%20offset%3D%220.7193%22%20stop-opacity%3D%220.1754%22%2F%3E%3Cstop%20offset%3D%220.7544%22%20stop-opacity%3D%220.352%22%2F%3E%3Cstop%20offset%3D%220.7895%22%20stop-opacity%3D%220.5499%22%2F%3E%3Cstop%20offset%3D%220.8246%22%20stop-opacity%3D%220.7407%22%2F%3E%3Cstop%20offset%3D%220.8596%22%20stop-opacity%3D%220.896%22%2F%3E%3Cstop%20offset%3D%220.8947%22%20stop-opacity%3D%220.9873%22%2F%3E%3Cstop%20offset%3D%220.9298%22%20stop-opacity%3D%220.896%22%2F%3E%3Cstop%20offset%3D%220.9649%22%20stop-opacity%3D%220.352%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3Cmask%20id%3D%22edge%22%20mask-type%3D%22alpha%22%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23ring)%22%2F%3E%3C%2Fmask%3E%3Cg%20mask%3D%22url(%23edge)%22%3E%3ClinearGradient%20id%3D%22shade%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%221%22%20%20stop-opacity%3D%220.24%22%2F%3E%3C%2FlinearGradient%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23shade)%22%2F%3E%3ClinearGradient%20id%3D%22light%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23E7DFD3%22%20stop-opacity%3D%220.24%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23E7DFD3%22%20stop-opacity%3D%220%22%2F%3E%3C%2FlinearGradient%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23light)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
-  --mios-glow-stops: #F35C15, #3D6BA8, #1A407F, #F35C15;
+  --mios-edge-light: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2257%22%20height%3D%2257%22%3E%3CradialGradient%20id%3D%22ring%22%3E%3Cstop%20offset%3D%220.6491%22%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%220.6842%22%20stop-opacity%3D%220.0486%22%2F%3E%3Cstop%20offset%3D%220.7193%22%20stop-opacity%3D%220.1754%22%2F%3E%3Cstop%20offset%3D%220.7544%22%20stop-opacity%3D%220.352%22%2F%3E%3Cstop%20offset%3D%220.7895%22%20stop-opacity%3D%220.5499%22%2F%3E%3Cstop%20offset%3D%220.8246%22%20stop-opacity%3D%220.7407%22%2F%3E%3Cstop%20offset%3D%220.8596%22%20stop-opacity%3D%220.896%22%2F%3E%3Cstop%20offset%3D%220.8947%22%20stop-opacity%3D%220.9873%22%2F%3E%3Cstop%20offset%3D%220.9298%22%20stop-opacity%3D%220.896%22%2F%3E%3Cstop%20offset%3D%220.9649%22%20stop-opacity%3D%220.352%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3Cmask%20id%3D%22edge%22%20mask-type%3D%22alpha%22%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23ring)%22%2F%3E%3C%2Fmask%3E%3Cg%20mask%3D%22url(%23edge)%22%3E%3ClinearGradient%20id%3D%22shade%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%221%22%20%20stop-opacity%3D%220.24%22%2F%3E%3C%2FlinearGradient%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23shade)%22%2F%3E%3ClinearGradient%20id%3D%22light%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23E7DFD3%22%20stop-opacity%3D%220.24%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23E7DFD3%22%20stop-opacity%3D%220%22%2F%3E%3C%2FlinearGradient%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23light)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E');
+  --mios-glow-stops: #f35c15, #3d6ba8, #1a407f, #f35c15;
   --mios-glow-width: 4px;
   --mios-glow-bloom: 12px;
   --mios-glow-ms: 2400ms;
@@ -129,16 +129,22 @@
   /* the decoration blur (chips over the bare video) */
   --mios-deco-backdrop: blur(var(--mios-deco-blur)) saturate(var(--mios-saturate))
     brightness(var(--mios-brightness)) contrast(var(--mios-contrast));
-  --mios-panel-shadow: 0 0 var(--mios-shadow-blur) var(--mios-shadow-spread) var(--mios-shadow-color);
+  --mios-panel-shadow: 0 0 var(--mios-shadow-blur) var(--mios-shadow-spread)
+    var(--mios-shadow-color);
   /* the inner shadow, opposite the light; the fresnel rim all round */
-  --mios-inner-shadow: inset calc(var(--mios-light-x) * 2 * var(--mios-hairline))
-      calc(var(--mios-light-y) * 2 * var(--mios-hairline)) var(--mios-bevel-size) 0 var(--mios-bevel-shade),
+  --mios-inner-shadow:
+    inset calc(var(--mios-light-x) * 2 * var(--mios-hairline))
+      calc(var(--mios-light-y) * 2 * var(--mios-hairline)) var(--mios-bevel-size) 0
+      var(--mios-bevel-shade),
     inset 0 0 var(--mios-edge-width) 0 var(--mios-fresnel-color);
 }
 
 /* ---------- the MiOS glass ---------- */
 .mios-glass,
-.mios-desktop .ant-popover .ant-popover-inner {
+.mios-desktop .ant-popover .ant-popover-inner,
+.mios-desktop .ant-modal .ant-modal-content,
+.mios-desktop .ant-message .ant-message-notice-content,
+.mios-desktop .ant-notification .ant-notification-notice {
   --mios-glass-pct: var(--mios-focused-pct);
   --mios-corner-now: var(--mios-corner-window);
   position: relative;
@@ -159,7 +165,10 @@
 
 /* the specular streak along the lit edge (the light at specular_angle, clockwise from the top) */
 .mios-glass::before,
-.mios-desktop .ant-popover .ant-popover-inner::before {
+.mios-desktop .ant-popover .ant-popover-inner::before,
+.mios-desktop .ant-modal .ant-modal-content::before,
+.mios-desktop .ant-message .ant-message-notice-content::before,
+.mios-desktop .ant-notification .ant-notification-notice::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -169,7 +178,11 @@
   background: linear-gradient(
     calc(180deg + var(--mios-specular-angle)),
     color-mix(in srgb, var(--mios-specular-color) var(--mios-specular-alpha), transparent) 0,
-    color-mix(in srgb, var(--mios-specular-color) calc(var(--mios-specular-alpha) * 0.35), transparent)
+    color-mix(
+        in srgb,
+        var(--mios-specular-color) calc(var(--mios-specular-alpha) * 0.35),
+        transparent
+      )
       calc(var(--mios-edge-width) * 0.35),
     transparent var(--mios-edge-width)
   );
@@ -191,7 +204,10 @@
 
 /* the bevel ring: lit from bevel_angle, shaded opposite, nine-sliced at the rounding */
 .mios-glass::after,
-.mios-desktop .ant-popover .ant-popover-inner::after {
+.mios-desktop .ant-popover .ant-popover-inner::after,
+.mios-desktop .ant-modal .ant-modal-content::after,
+.mios-desktop .ant-message .ant-message-notice-content::after,
+.mios-desktop .ant-notification .ant-notification-notice::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -203,7 +219,11 @@
 
 @media (prefers-reduced-transparency: reduce) {
   .mios-glass,
-  .mios-desktop .ant-popover .ant-popover-inner {
+  .mios-desktop .ant-popover .ant-popover-inner,
+  .mios-desktop .ant-modal .ant-modal-content,
+  .mios-desktop .ant-message .ant-message-notice-content,
+  .mios-desktop .ant-notification .ant-notification-notice,
+  .mios-desktop :is(.ant-select-dropdown, .ant-dropdown .ant-dropdown-menu) {
     background: var(--mios-bg);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -368,7 +388,8 @@
   margin: var(--mios-pinned-gap);
   border-radius: var(--mios-corner-pinned);
   overflow: hidden;
-  box-shadow: 0 0 0 var(--mios-hairline) color-mix(in srgb, var(--mios-subtle) var(--mios-outline-pct), transparent);
+  box-shadow: 0 0 0 var(--mios-hairline)
+    color-mix(in srgb, var(--mios-subtle) var(--mios-outline-pct), transparent);
 }
 
 /* mocked mode: the test picture where the video would be */
@@ -1031,7 +1052,8 @@ body.mios-sizing .mios-panel {
 .mios-ai-thought {
   margin-block: 4px;
   padding-inline-start: var(--mios-inset);
-  border-inline-start: var(--mios-hairline) solid color-mix(in srgb, var(--mios-fg) 25%, transparent);
+  border-inline-start: var(--mios-hairline) solid
+    color-mix(in srgb, var(--mios-fg) 25%, transparent);
   white-space: pre-wrap;
   font-style: italic;
   opacity: 0.85;
@@ -1331,6 +1353,159 @@ body.mios-sizing .mios-panel {
   border: none;
 }
 
+/* ---------- every overlay over the stream takes the glass (modals, menus, selects, toasts, spinner) ---------- */
+/* dialogs open with the window effect, at the focused level, on the window corner */
+.mios-desktop .ant-modal .ant-modal-content {
+  --mios-corner-now: var(--mios-corner-window);
+  animation: mios-open var(--mios-open-ms) var(--mios-ease) both;
+}
+/* stock NanoKVM dialog bodies (settings, images, scripts) paint their own grey slabs: let the glass through */
+.mios-desktop .ant-modal :is(.bg-neutral-800, .bg-neutral-900, .bg-neutral-950) {
+  background: var(--mios-surface) !important;
+}
+.mios-desktop .ant-modal :is([class*='bg-neutral-900/'], [class*='bg-neutral-800/']) {
+  background: transparent !important;
+}
+.mios-desktop .ant-modal [class*='outline-neutral-'] {
+  outline: var(--mios-line);
+}
+.mios-desktop .ant-modal [class*='hover:bg-neutral-'] :hover,
+.mios-desktop .ant-modal [class*='hover:bg-neutral-']:hover {
+  background: var(--mios-hover-fill) !important;
+}
+.mios-desktop .ant-modal .ant-modal-content > :not(.ant-modal-close),
+.mios-desktop .ant-message .ant-message-notice-content > *,
+.mios-desktop .ant-notification .ant-notification-notice > * {
+  position: relative;
+  z-index: 2;
+}
+.mios-desktop .ant-modal .ant-modal-header {
+  background: transparent;
+  margin-bottom: var(--mios-gap);
+}
+.mios-desktop .ant-modal :is(.ant-modal-title, .ant-modal-body, .ant-modal-close) {
+  color: var(--mios-fg);
+  font-family: var(--mios-font-family);
+}
+.mios-desktop .ant-modal .ant-modal-close {
+  z-index: 3;
+}
+.mios-desktop .ant-modal .ant-modal-close:hover {
+  background: var(--mios-hover-fill);
+}
+/* the page behind a dialog dims and frosts lightly, so the stream stays readable through it */
+.mios-desktop .ant-modal-mask {
+  background: color-mix(in srgb, var(--mios-bg) 35%, transparent);
+  -webkit-backdrop-filter: blur(calc(var(--mios-deco-blur) * 0.25));
+  backdrop-filter: blur(calc(var(--mios-deco-blur) * 0.25));
+  animation: mios-fade var(--mios-open-ms) var(--mios-ease) both;
+}
+@keyframes mios-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* menus and select lists: the raised glass, without the streak (antd positions them itself) */
+.mios-desktop :is(.ant-select-dropdown, .ant-dropdown .ant-dropdown-menu) {
+  color: var(--mios-fg);
+  border-radius: var(--mios-corner-card);
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--mios-raised) 82%, transparent),
+      color-mix(in srgb, var(--mios-raised) 82%, transparent)
+    ),
+    var(--mios-tint);
+  -webkit-backdrop-filter: var(--mios-panel-backdrop);
+  backdrop-filter: var(--mios-panel-backdrop);
+  box-shadow: var(--mios-panel-shadow), var(--mios-inner-shadow);
+}
+.mios-desktop :is(.ant-select-item, .ant-dropdown-menu-item) {
+  color: var(--mios-fg);
+  border-radius: var(--mios-corner-inner);
+}
+.mios-desktop
+  :is(
+    .ant-select-item-option-active,
+    .ant-dropdown-menu-item-active,
+    .ant-dropdown-menu-item:hover
+  ) {
+  background: var(--mios-hover-fill) !important;
+}
+.mios-desktop .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  background: var(--mios-select-fill) !important;
+  color: var(--mios-fg);
+}
+
+/* form controls inside overlays: the MiOS surface and the accent, not antd's blue */
+.mios-desktop
+  :is(.ant-modal, .mios-glass)
+  :is(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-select-selector),
+.mios-desktop .ant-modal textarea.ant-input {
+  font-family: var(--mios-font-family);
+  background: var(--mios-surface) !important;
+  border: var(--mios-line) !important;
+  border-radius: var(--mios-corner-control);
+  color: var(--mios-fg);
+}
+.mios-desktop
+  :is(.ant-modal, .mios-glass)
+  :is(.ant-input, .ant-input-affix-wrapper, .ant-select-selector):is(
+    :hover,
+    :focus,
+    :focus-within
+  ) {
+  border-color: var(--mios-accent-bright) !important;
+  box-shadow: none;
+}
+.mios-desktop .ant-modal .ant-btn {
+  font-family: var(--mios-font-family);
+  border-radius: var(--mios-corner-control);
+}
+.mios-desktop .ant-modal .ant-btn-primary {
+  background: var(--mios-accent-bright);
+  box-shadow: none;
+}
+.mios-desktop .ant-modal .ant-btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--mios-accent-bright) 80%, var(--mios-fg));
+}
+.mios-desktop .ant-modal .ant-btn-default {
+  background: var(--mios-surface);
+  border: var(--mios-line);
+  color: var(--mios-fg);
+}
+
+/* toasts */
+.mios-desktop .ant-message .ant-message-notice-content {
+  --mios-corner-now: var(--mios-corner-card);
+  animation: mios-open var(--mios-popup-ms) var(--mios-ease) both;
+}
+
+/* the stream's loading spinner in the theme accent */
+.mios-desktop .ant-spin .ant-spin-dot-item {
+  background: var(--mios-accent-bright);
+}
+.mios-desktop .ant-spin,
+.mios-desktop .ant-spin .ant-spin-text {
+  color: var(--mios-fg);
+  font-family: var(--mios-font-family);
+  text-shadow: none;
+}
+
+/* small screens: the keyboard drawer carries the same glass keyboard */
+.mios-kbd-drawer {
+  font-family: var(--mios-font-family);
+  font-size: var(--mios-font-size);
+  color: var(--mios-fg);
+  background: transparent;
+  padding: 0 var(--mios-gap) var(--mios-gap);
+  max-width: 100vw;
+}
+.mios-kbd-drawer .mios-keyboard-dock {
+  --mios-glass-pct: var(--mios-focused-pct);
+  --mios-corner-now: var(--mios-corner-window);
+}
+
 .mios-shell :is(button, [role='button'], select, textarea):focus-visible {
   outline: var(--mios-hairline) solid var(--mios-cursor);
   outline-offset: calc(var(--mios-hairline) * -1);
@@ -1498,7 +1673,16 @@ body.mios-sizing .mios-panel {
 /* ONE corner curve: corner_power n is superellipse(log2 n) where the engine draws one (corner-shape);
    2 is circular, the same as a plain radius */
 @supports (corner-shape: superellipse(2)) {
-  :is(.mios-glass, .mios-card, .mios-ctl, .mios-seg, .mios-tab, .mios-row, .mios-bubble, .mios-chip) {
+  :is(
+    .mios-glass,
+    .mios-card,
+    .mios-ctl,
+    .mios-seg,
+    .mios-tab,
+    .mios-row,
+    .mios-bubble,
+    .mios-chip
+  ) {
     corner-shape: superellipse(var(--mios-corner-k));
   }
 }
@@ -1507,6 +1691,8 @@ body.mios-sizing .mios-panel {
   .mios-panel,
   .mios-keyboard-dock,
   .mios-desktop .ant-popover .ant-popover-inner,
+  .mios-desktop .ant-modal .ant-modal-content,
+  .mios-desktop .ant-modal-mask,
   .mios-ind.run,
   .mios-dot {
     animation: none;
@@ -1533,8 +1719,16 @@ body.mios-sizing .mios-panel {
   font-family: var(--mios-font-family);
   font-size: var(--mios-font-size);
   background:
-    radial-gradient(70% 60% at 78% 22%, color-mix(in srgb, var(--mios-cursor) 22%, transparent), transparent 60%),
-    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--mios-accent) 45%, transparent), transparent 70%),
+    radial-gradient(
+      70% 60% at 78% 22%,
+      color-mix(in srgb, var(--mios-cursor) 22%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      120% 90% at 50% 0%,
+      color-mix(in srgb, var(--mios-accent) 45%, transparent),
+      transparent 70%
+    ),
     var(--mios-bg);
 }
 .mios-auth-wave {
@@ -1562,7 +1756,8 @@ body.mios-sizing .mios-panel {
   flex-direction: column;
   gap: var(--mios-gap);
   width: min(100%, 380px);
-  padding: calc(var(--mios-corner-window) + var(--mios-inset)) var(--mios-corner-window) var(--mios-corner-window);
+  padding: calc(var(--mios-corner-window) + var(--mios-inset)) var(--mios-corner-window)
+    var(--mios-corner-window);
   animation: mios-open var(--mios-open-ms) var(--mios-ease) both;
 }
 .mios-auth-card[data-wide='true'] {
@@ -1590,7 +1785,8 @@ body.mios-sizing .mios-panel {
   color: var(--mios-fg);
   cursor: default;
   user-select: none;
-  text-shadow: 0 0 calc(var(--mios-edge-width) * 2) color-mix(in srgb, var(--mios-accent-bright) 60%, transparent);
+  text-shadow: 0 0 calc(var(--mios-edge-width) * 2)
+    color-mix(in srgb, var(--mios-accent-bright) 60%, transparent);
 }
 .mios-auth-sub {
   font-size: 11px;
