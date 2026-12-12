@@ -1,0 +1,25 @@
+#!/bin/sh
+# MiOS search tunnel on the NanoKVM: forwards 127.0.0.1:8800 to the node's
+# SearXNG over ssh. Tries each target in order: the direct USB link first
+# (reachable without the tailnet), then the node's tailnet address, so search
+# keeps working while the USB link is down (node rebooting, cable out).
+# Config: /etc/mios/searxng-tunnel.env
+#   TARGETS="10.103.40.100 100.x.y.z"   space-separated, tried in order
+#   SSH_USER=root  SSH_PORT=8100  LOCAL=127.0.0.1:8800  REMOTE=127.0.0.1:8800
+#   SSH_OPTS="-i /root/.ssh/... -o ..."   extra ssh options, kept verbatim
+set -u
+[ -r /etc/mios/searxng-tunnel.env ] && . /etc/mios/searxng-tunnel.env
+: "${TARGETS:=10.103.40.100}" "${SSH_USER:=root}" "${SSH_PORT:=8100}"
+: "${LOCAL:=127.0.0.1:8800}" "${REMOTE:=127.0.0.1:8800}" "${SSH_OPTS:=}"
+: "${RETRY_S:=5}"
+while :; do
+    for t in $TARGETS; do
+        echo "mios-searxng-tunnel: trying $t"
+        # shellcheck disable=SC2086
+        ssh -N -o BatchMode=yes -o ConnectTimeout=5 -o ExitOnForwardFailure=yes \
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=3 $SSH_OPTS \
+            -p "$SSH_PORT" -L "$LOCAL:$REMOTE" "$SSH_USER@$t"
+        echo "mios-searxng-tunnel: $t ended (rc=$?)"
+    done
+    sleep "$RETRY_S"
+done

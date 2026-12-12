@@ -1,0 +1,12 @@
+[Unit]
+Description=MiOS search tunnel (127.0.0.1:8800 to the node's SearXNG; USB link first, then tailnet)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/libexec/mios/mios-searxng-tunnel
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
