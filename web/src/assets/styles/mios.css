@@ -27,16 +27,16 @@
 /* @mios-ssot-defaults begin (generated from MIOS_SSOT_DEFAULTS; do not edit by hand) */
 :root {
   --mios-bg: #282262;
-  --mios-fg: #e7dfd3;
-  --mios-accent: #1a407f;
-  --mios-accent-bright: #3d6ba8;
-  --mios-cursor: #f35c15;
-  --mios-success: #3e7765;
-  --mios-warning: #f35c15;
-  --mios-error: #dc271b;
-  --mios-info: #1a407f;
-  --mios-muted: #948e8e;
-  --mios-subtle: #b7c9d7;
+  --mios-fg: #E7DFD3;
+  --mios-accent: #1A407F;
+  --mios-accent-bright: #3D6BA8;
+  --mios-cursor: #F35C15;
+  --mios-success: #3E7765;
+  --mios-warning: #F35C15;
+  --mios-error: #DC271B;
+  --mios-info: #1A407F;
+  --mios-muted: #948E8E;
+  --mios-subtle: #B7C9D7;
   --mios-bar: 28px;
   --mios-inset: 6px;
   --mios-gap: 8px;
@@ -82,8 +82,8 @@
   --mios-tint: color-mix(in srgb, #282262 8%, transparent);
   --mios-specular-angle: 0deg;
   --mios-specular-alpha: 50%;
-  --mios-specular-color: #e7dfd3;
-  --mios-fresnel-color: color-mix(in srgb, #b7c9d7 36%, transparent);
+  --mios-specular-color: #E7DFD3;
+  --mios-fresnel-color: color-mix(in srgb, #B7C9D7 36%, transparent);
   --mios-edge-width: 8px;
   --mios-bevel-size: 10px;
   --mios-bevel-shade: rgba(0, 0, 0, 0.24);
@@ -93,8 +93,8 @@
   --mios-shadow-spread: 10.08px;
   --mios-shadow-blur: 20.16px;
   --mios-edge-slice: 28;
-  --mios-edge-light: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2257%22%20height%3D%2257%22%3E%3CradialGradient%20id%3D%22ring%22%3E%3Cstop%20offset%3D%220.6491%22%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%220.6842%22%20stop-opacity%3D%220.0486%22%2F%3E%3Cstop%20offset%3D%220.7193%22%20stop-opacity%3D%220.1754%22%2F%3E%3Cstop%20offset%3D%220.7544%22%20stop-opacity%3D%220.352%22%2F%3E%3Cstop%20offset%3D%220.7895%22%20stop-opacity%3D%220.5499%22%2F%3E%3Cstop%20offset%3D%220.8246%22%20stop-opacity%3D%220.7407%22%2F%3E%3Cstop%20offset%3D%220.8596%22%20stop-opacity%3D%220.896%22%2F%3E%3Cstop%20offset%3D%220.8947%22%20stop-opacity%3D%220.9873%22%2F%3E%3Cstop%20offset%3D%220.9298%22%20stop-opacity%3D%220.896%22%2F%3E%3Cstop%20offset%3D%220.9649%22%20stop-opacity%3D%220.352%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3Cmask%20id%3D%22edge%22%20mask-type%3D%22alpha%22%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23ring)%22%2F%3E%3C%2Fmask%3E%3Cg%20mask%3D%22url(%23edge)%22%3E%3ClinearGradient%20id%3D%22shade%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%221%22%20%20stop-opacity%3D%220.24%22%2F%3E%3C%2FlinearGradient%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23shade)%22%2F%3E%3ClinearGradient%20id%3D%22light%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23E7DFD3%22%20stop-opacity%3D%220.24%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23E7DFD3%22%20stop-opacity%3D%220%22%2F%3E%3C%2FlinearGradient%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23light)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E');
-  --mios-glow-stops: #f35c15, #3d6ba8, #1a407f, #f35c15;
+  --mios-edge-light: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2257%22%20height%3D%2257%22%3E%3CradialGradient%20id%3D%22ring%22%3E%3Cstop%20offset%3D%220.6491%22%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%220.6842%22%20stop-opacity%3D%220.0486%22%2F%3E%3Cstop%20offset%3D%220.7193%22%20stop-opacity%3D%220.1754%22%2F%3E%3Cstop%20offset%3D%220.7544%22%20stop-opacity%3D%220.352%22%2F%3E%3Cstop%20offset%3D%220.7895%22%20stop-opacity%3D%220.5499%22%2F%3E%3Cstop%20offset%3D%220.8246%22%20stop-opacity%3D%220.7407%22%2F%3E%3Cstop%20offset%3D%220.8596%22%20stop-opacity%3D%220.896%22%2F%3E%3Cstop%20offset%3D%220.8947%22%20stop-opacity%3D%220.9873%22%2F%3E%3Cstop%20offset%3D%220.9298%22%20stop-opacity%3D%220.896%22%2F%3E%3Cstop%20offset%3D%220.9649%22%20stop-opacity%3D%220.352%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3Cmask%20id%3D%22edge%22%20mask-type%3D%22alpha%22%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23ring)%22%2F%3E%3C%2Fmask%3E%3Cg%20mask%3D%22url(%23edge)%22%3E%3ClinearGradient%20id%3D%22shade%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%221%22%20%20stop-opacity%3D%220.24%22%2F%3E%3C%2FlinearGradient%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23shade)%22%2F%3E%3ClinearGradient%20id%3D%22light%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23E7DFD3%22%20stop-opacity%3D%220.24%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23E7DFD3%22%20stop-opacity%3D%220%22%2F%3E%3C%2FlinearGradient%3E%3Crect%20width%3D%2257%22%20height%3D%2257%22%20fill%3D%22url(%23light)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --mios-glow-stops: #F35C15, #3D6BA8, #1A407F, #F35C15;
   --mios-glow-width: 4px;
   --mios-glow-bloom: 12px;
   --mios-glow-ms: 2400ms;
@@ -215,6 +215,57 @@
   pointer-events: none;
   border: var(--mios-corner-now) solid transparent;
   border-image: var(--mios-edge-light) var(--mios-edge-slice) stretch;
+}
+
+/* The Portal's own glass (MiOS #223 /portal/glass.css, layered in by use-mios-theme.ts): when it has
+   loaded, every glass surface draws exactly what a Portal page draws -- the --mh-glass layers (specular
+   streak, preset tint, shell fill), the hyprglass frost and the bevel/fresnel edge -- with this
+   viewer's window corner and shadow. Without it the compiled-in glass above stays. */
+:root {
+  --mh-device-px: var(--mios-device-px, 1px);
+}
+:root[data-portal-glass='on'] :is(
+    .mios-glass,
+    .mios-desktop .ant-popover .ant-popover-inner,
+    .mios-desktop .ant-modal .ant-modal-content,
+    .mios-desktop .ant-message .ant-message-notice-content,
+    .mios-desktop .ant-notification .ant-notification-notice
+  ) {
+  background: var(--mh-glass);
+  color: var(--c-text, var(--mios-fg));
+  border: 1px solid var(--mh-line);
+  -webkit-backdrop-filter: var(--mh-g-filter);
+  backdrop-filter: var(--mh-g-filter);
+  box-shadow: var(--mh-g-edge), var(--mios-panel-shadow);
+}
+:root[data-portal-glass='on'] :is(
+    .mios-glass,
+    .mios-desktop .ant-popover .ant-popover-inner,
+    .mios-desktop .ant-modal .ant-modal-content,
+    .mios-desktop .ant-message .ant-message-notice-content,
+    .mios-desktop .ant-notification .ant-notification-notice
+  )::before,
+:root[data-portal-glass='on'] :is(
+    .mios-glass,
+    .mios-desktop .ant-popover .ant-popover-inner,
+    .mios-desktop .ant-modal .ant-modal-content,
+    .mios-desktop .ant-message .ant-message-notice-content,
+    .mios-desktop .ant-notification .ant-notification-notice
+  )::after {
+  content: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-portal-glass='on'] :is(
+      .mios-glass,
+      .mios-desktop .ant-popover .ant-popover-inner,
+      .mios-desktop .ant-modal .ant-modal-content,
+      .mios-desktop .ant-message .ant-message-notice-content,
+      .mios-desktop .ant-notification .ant-notification-notice
+    ) {
+    background: var(--mh-solid, var(--mios-bg));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {

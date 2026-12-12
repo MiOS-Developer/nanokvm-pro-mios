@@ -112,6 +112,9 @@ export type MiosTheme = {
     bloomPx: number;
     pausedAlphaPct: number;
   };
+  // [nanokvm.ai_mode].portal_glass: the Portal's shared glass stylesheet (https://portal.<tailnet>/portal/glass.css,
+  // MiOS #223), '' = none. When it loads, every glass surface draws the Portal's own --mh-* glass.
+  portalGlassCss: string;
   title: string;
   // 'ssot' when GET /api/mios/theme answered with a render, 'defaults' when it did not
   source: 'ssot' | 'defaults';
@@ -235,6 +238,7 @@ export const MIOS_SSOT_DEFAULTS: MiosTheme = {
   web: {
     raisedTintPct: 8 // RENDER-GAP [theme.web].raised_tint_pct
   },
+  portalGlassCss: '', // RENDER-GAP [nanokvm.ai_mode].portal_glass (the renderer gives the tailnet URL)
   title: 'MiOS AI Mode', // [nanokvm.ai_mode].title
   source: 'defaults',
   missing: []
@@ -343,6 +347,15 @@ export function unwrapThemePayload(raw: unknown): Obj | null {
   return null;
 }
 
+// The Portal glass stylesheet URL: https only (the viewer is https; http would be blocked as mixed
+// content), a plain host, a path ending in glass.css, nothing that could break out of a CSS url("").
+export function portalGlassUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return /^https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?\/[A-Za-z0-9._/-]*glass\.css$/.test(raw)
+    ? raw
+    : '';
+}
+
 // Merge a rendered /etc/mios/nanokvm-ai.json over the compiled-in defaults, key by key.
 export function resolveMiosTheme(raw: unknown): MiosTheme {
   const site = unwrapThemePayload(raw);
@@ -397,8 +410,20 @@ export function resolveMiosTheme(raw: unknown): MiosTheme {
   const gl = obj(ui.agent_glow);
 
   const fillPct = num(g, 'fill_opacity_pct', 'ui.glass.fill_opacity_pct', D.glass.fillPct, 0);
-  const blurStrength = num(pg, 'blur_strength', 'ui.panel_glass.blur_strength', D.panelGlass.blurStrength, 0);
-  const blurIterations = num(pg, 'blur_iterations', 'ui.panel_glass.blur_iterations', D.panelGlass.blurIterations, 0);
+  const blurStrength = num(
+    pg,
+    'blur_strength',
+    'ui.panel_glass.blur_strength',
+    D.panelGlass.blurStrength,
+    0
+  );
+  const blurIterations = num(
+    pg,
+    'blur_iterations',
+    'ui.panel_glass.blur_iterations',
+    D.panelGlass.blurIterations,
+    0
+  );
   // the rendered frost when present, else the hyprglass formula on the rendered preset
   const frostPx = optNum(pg, 'blur_px', hyprglassFrostPx(blurStrength, blurIterations), 0);
 
@@ -425,14 +450,26 @@ export function resolveMiosTheme(raw: unknown): MiosTheme {
       gapPx: num(d, 'gap_px', 'ui.design.gap_px', D.design.gapPx, 0),
       controlPx: optNum(d, 'control_px', barPx - 2 * insetPx, 1),
       radiusPx: num(d, 'radius_px', 'ui.design.radius_px', D.design.radiusPx, 0),
-      panelRadiusPx: num(d, 'panel_radius_px', 'ui.design.panel_radius_px', D.design.panelRadiusPx, 0),
+      panelRadiusPx: num(
+        d,
+        'panel_radius_px',
+        'ui.design.panel_radius_px',
+        D.design.panelRadiusPx,
+        0
+      ),
       panelPadPx: num(d, 'panel_pad_px', 'ui.design.panel_pad_px', D.design.panelPadPx, 0),
       hairlinePx: num(d, 'hairline_px', 'ui.design.hairline_px', D.design.hairlinePx, 0),
       cornerPower: num(d, 'corner_power', 'ui.design.corner_power', D.design.cornerPower, 2)
     },
     glass: {
       fillPct,
-      outlinePct: num(g, 'outline_opacity_pct', 'ui.glass.outline_opacity_pct', D.glass.outlinePct, 0),
+      outlinePct: num(
+        g,
+        'outline_opacity_pct',
+        'ui.glass.outline_opacity_pct',
+        D.glass.outlinePct,
+        0
+      ),
       focusedPct: optNum(st, 'focused_pct', fillPct, 0),
       tiledPct: optNum(st, 'tiled_pct', fillPct, 0),
       maximizedPct: optNum(st, 'maximized_pct', fillPct, 0),
@@ -443,33 +480,91 @@ export function resolveMiosTheme(raw: unknown): MiosTheme {
       contrast: num(g, 'contrast', 'ui.glass.contrast', D.glass.contrast, 0),
       shadowPx: num(g, 'shadow_px', 'ui.glass.shadow_px', D.glass.shadowPx, 0),
       hoverPct: num(g, 'hover_opacity_pct', 'ui.glass.hover_opacity_pct', D.glass.hoverPct, 0),
-      selectionPct: num(g, 'selection_opacity_pct', 'ui.glass.selection_opacity_pct', D.glass.selectionPct, 0),
-      surfacePct: num(g, 'surface_opacity_pct', 'ui.glass.surface_opacity_pct', D.glass.surfacePct, 0)
+      selectionPct: num(
+        g,
+        'selection_opacity_pct',
+        'ui.glass.selection_opacity_pct',
+        D.glass.selectionPct,
+        0
+      ),
+      surfacePct: num(
+        g,
+        'surface_opacity_pct',
+        'ui.glass.surface_opacity_pct',
+        D.glass.surfacePct,
+        0
+      )
     },
     panelGlass: {
       roundingPx: num(pg, 'rounding_px', 'ui.panel_glass.rounding_px', D.panelGlass.roundingPx, 0),
       blurStrength,
       blurIterations,
       frostPx,
-      pageBlurPx: num(pg, 'page_blur_px', 'ui.panel_glass.page_blur_px', D.panelGlass.pageBlurPx, 0),
+      pageBlurPx: num(
+        pg,
+        'page_blur_px',
+        'ui.panel_glass.page_blur_px',
+        D.panelGlass.pageBlurPx,
+        0
+      ),
       tintColor: colour(pg, 'tint_color', 'ui.panel_glass.tint_color', D.panelGlass.tintColor),
       tintPct: num(pg, 'tint_pct', 'ui.panel_glass.tint_pct', D.panelGlass.tintPct, 0),
       bevelColor: colour(pg, 'bevel_color', 'ui.panel_glass.bevel_color', D.panelGlass.bevelColor),
       bevelAlpha: num(pg, 'bevel_alpha', 'ui.panel_glass.bevel_alpha', D.panelGlass.bevelAlpha, 0),
-      bevelSizePx: num(pg, 'bevel_size_px', 'ui.panel_glass.bevel_size_px', D.panelGlass.bevelSizePx, 0),
-      bevelStrength: num(pg, 'bevel_strength', 'ui.panel_glass.bevel_strength', D.panelGlass.bevelStrength, 0),
-      bevelShadow: num(pg, 'bevel_shadow', 'ui.panel_glass.bevel_shadow', D.panelGlass.bevelShadow, 0),
+      bevelSizePx: num(
+        pg,
+        'bevel_size_px',
+        'ui.panel_glass.bevel_size_px',
+        D.panelGlass.bevelSizePx,
+        0
+      ),
+      bevelStrength: num(
+        pg,
+        'bevel_strength',
+        'ui.panel_glass.bevel_strength',
+        D.panelGlass.bevelStrength,
+        0
+      ),
+      bevelShadow: num(
+        pg,
+        'bevel_shadow',
+        'ui.panel_glass.bevel_shadow',
+        D.panelGlass.bevelShadow,
+        0
+      ),
       bevelAngle: num(pg, 'bevel_angle', 'ui.panel_glass.bevel_angle', D.panelGlass.bevelAngle),
-      specularAngle: num(pg, 'specular_angle', 'ui.panel_glass.specular_angle', D.panelGlass.specularAngle),
+      specularAngle: num(
+        pg,
+        'specular_angle',
+        'ui.panel_glass.specular_angle',
+        D.panelGlass.specularAngle
+      ),
       specularStrength: optNum(pg, 'specular_strength', D.panelGlass.specularStrength, 0),
       fresnelStrength: optNum(pg, 'fresnel_strength', D.panelGlass.fresnelStrength, 0),
       fresnelColor: colourOf(pg.fresnel_color) ?? D.panelGlass.fresnelColor,
       fresnelAlpha: optNum(pg, 'fresnel_alpha', D.panelGlass.fresnelAlpha, 0),
       edgePass: num(pg, 'edge_pass', 'ui.panel_glass.edge_pass', D.panelGlass.edgePass, 0),
       edgePassWidthPx: optNum(pg, 'edge_pass_width_px', D.panelGlass.edgePassWidthPx, 0),
-      shadowColor: colour(pg, 'shadow_color', 'ui.panel_glass.shadow_color', D.panelGlass.shadowColor),
-      shadowSpreadPx: num(pg, 'shadow_spread_px', 'ui.panel_glass.shadow_spread_px', D.panelGlass.shadowSpreadPx, 0),
-      shadowBlurPx: num(pg, 'shadow_blur_px', 'ui.panel_glass.shadow_blur_px', D.panelGlass.shadowBlurPx, 0)
+      shadowColor: colour(
+        pg,
+        'shadow_color',
+        'ui.panel_glass.shadow_color',
+        D.panelGlass.shadowColor
+      ),
+      shadowSpreadPx: num(
+        pg,
+        'shadow_spread_px',
+        'ui.panel_glass.shadow_spread_px',
+        D.panelGlass.shadowSpreadPx,
+        0
+      ),
+      shadowBlurPx: num(
+        pg,
+        'shadow_blur_px',
+        'ui.panel_glass.shadow_blur_px',
+        D.panelGlass.shadowBlurPx,
+        0
+      )
     },
     font: {
       family:
@@ -487,16 +582,57 @@ export function resolveMiosTheme(raw: unknown): MiosTheme {
       fadeOut: motion(m, 'fade_out', D.motion.fadeOut)
     },
     portal: {
-      tabsMinWidthPx: num(pl, 'tabs_min_width_px', 'ui.portal_layout.tabs_min_width_px', D.portal.tabsMinWidthPx, 0),
-      chatMinWidthPx: num(pl, 'chat_min_width_px', 'ui.portal_layout.chat_min_width_px', D.portal.chatMinWidthPx, 0),
-      panelTransitionMs: num(pl, 'panel_transition_ms', 'ui.portal_layout.panel_transition_ms', D.portal.panelTransitionMs, 0),
-      pinnedGapPx: num(pl, 'panel_pinned_gap_px', 'ui.portal_layout.panel_pinned_gap_px', D.portal.pinnedGapPx, 0),
-      pageMinPx: num(pl, 'panel_page_min_px', 'ui.portal_layout.panel_page_min_px', D.portal.pageMinPx, 0),
-      pageLightPct: num(pl, 'panel_page_light_pct', 'ui.portal_layout.panel_page_light_pct', D.portal.pageLightPct, 1),
+      tabsMinWidthPx: num(
+        pl,
+        'tabs_min_width_px',
+        'ui.portal_layout.tabs_min_width_px',
+        D.portal.tabsMinWidthPx,
+        0
+      ),
+      chatMinWidthPx: num(
+        pl,
+        'chat_min_width_px',
+        'ui.portal_layout.chat_min_width_px',
+        D.portal.chatMinWidthPx,
+        0
+      ),
+      panelTransitionMs: num(
+        pl,
+        'panel_transition_ms',
+        'ui.portal_layout.panel_transition_ms',
+        D.portal.panelTransitionMs,
+        0
+      ),
+      pinnedGapPx: num(
+        pl,
+        'panel_pinned_gap_px',
+        'ui.portal_layout.panel_pinned_gap_px',
+        D.portal.pinnedGapPx,
+        0
+      ),
+      pageMinPx: num(
+        pl,
+        'panel_page_min_px',
+        'ui.portal_layout.panel_page_min_px',
+        D.portal.pageMinPx,
+        0
+      ),
+      pageLightPct: num(
+        pl,
+        'panel_page_light_pct',
+        'ui.portal_layout.panel_page_light_pct',
+        D.portal.pageLightPct,
+        1
+      ),
       termShare: optNum(pl, 'term_share', D.portal.termShare, 0),
       termMinHeightPx: optNum(pl, 'term_min_height_px', D.portal.termMinHeightPx, 0),
       termEnabled: pl.term_enabled !== false,
-      previewIntervalMs: optNum(obj(ui.layout), 'preview_interval_ms', D.portal.previewIntervalMs, 100)
+      previewIntervalMs: optNum(
+        obj(ui.layout),
+        'preview_interval_ms',
+        D.portal.previewIntervalMs,
+        100
+      )
     },
     web: {
       raisedTintPct: optNum(web, 'raised_tint_pct', D.web.raisedTintPct, 0)
@@ -504,23 +640,23 @@ export function resolveMiosTheme(raw: unknown): MiosTheme {
     glow: (() => {
       // RENDER-GAP: a render from before agent_glow existed draws the ring from this theme's own palette
       const cs = Array.isArray(gl.colors) ? gl.colors.map(colourOf) : [];
-      const palette = cs.length >= 2 && cs.every((x) => x !== undefined) ? (cs as string[]) : undefined;
+      const palette =
+        cs.length >= 2 && cs.every((x) => x !== undefined) ? (cs as string[]) : undefined;
       const width = optNum(gl, 'width_px', D.glow.widthPx, 0.5);
       return {
         enabled: gl.enabled !== false,
-        colors:
-          palette ??
-          [
-            colourOf(theme.cursor) ?? D.colors.cursor,
-            colourOf(theme.accent_bright) ?? D.colors.accentBright,
-            colourOf(theme.accent) ?? D.colors.accent
-          ],
+        colors: palette ?? [
+          colourOf(theme.cursor) ?? D.colors.cursor,
+          colourOf(theme.accent_bright) ?? D.colors.accentBright,
+          colourOf(theme.accent) ?? D.colors.accent
+        ],
         widthPx: width,
         periodMs: optNum(gl, 'period_ms', D.glow.periodMs, 100),
         bloomPx: optNum(gl, 'bloom_px', 3 * width, 0),
         pausedAlphaPct: Math.min(100, optNum(gl, 'paused_alpha_pct', D.glow.pausedAlphaPct, 0))
       };
     })(),
+    portalGlassCss: portalGlassUrl(ui.portal_glass_css),
     title: typeof site.title === 'string' && site.title.trim() ? site.title.trim() : D.title,
     source: 'ssot',
     missing
@@ -569,7 +705,10 @@ export function edgeLightSvg(g: MiosTheme['panelGlass']) {
   const turn = g.bevelAngle ? ` gradientTransform="rotate(${round(g.bevelAngle)} 0.5 0.5)"` : '';
   const layer = (name: string, strength: number, colour: string, ends: [number, number]) =>
     `<linearGradient id="${name}" x2="0" y2="1"${turn}>${ends
-      .map((end, at) => `<stop offset="${at}" ${colour} stop-opacity="${round(end * passes * strength)}"/>`)
+      .map(
+        (end, at) =>
+          `<stop offset="${at}" ${colour} stop-opacity="${round(end * passes * strength)}"/>`
+      )
       .join('')}</linearGradient><rect width="${side}" height="${side}" fill="url(#${name})"/>`;
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}">` +
@@ -692,7 +831,10 @@ export function miosCssVars(t: MiosTheme): Record<string, string> {
 }
 
 // Apply a resolved theme to a style declaration (document.documentElement.style).
-export function applyMiosTheme(style: { setProperty: (k: string, v: string) => void }, t: MiosTheme) {
+export function applyMiosTheme(
+  style: { setProperty: (k: string, v: string) => void },
+  t: MiosTheme
+) {
   for (const [k, v] of Object.entries(miosCssVars(t))) {
     style.setProperty(k, v);
   }
