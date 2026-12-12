@@ -168,12 +168,18 @@ async function streamAsk(body: Record<string, unknown>) {
   } finally {
     dispatch({ type: 'ask-end', failed, at: Date.now() });
     set({ asking: false });
-    if (!waitingAsk(snap.ai)) {
-      const [next, ...rest] = snap.queued;
-      set({ queued: rest });
-      if (next) void miosAi.ask(next.text, next.withScreen);
-    }
+    askNextQueued();
   }
+}
+
+// The next queued question, once nothing is asking or waiting and AI Mode answers. Offline keeps the
+// queue: it runs when the session is back (a dropped connection never throws a question away).
+function askNextQueued() {
+  if (snap.asking || snap.conn !== 'online' || waitingAsk(snap.ai)) return;
+  const [next, ...rest] = snap.queued;
+  if (!next) return;
+  set({ queued: rest });
+  void miosAi.ask(next.text, next.withScreen);
 }
 
 function setSigninSnap(r: Record<string, unknown>) {
@@ -224,7 +230,7 @@ async function json(path: string, body?: unknown): Promise<Record<string, unknow
 
 function goOffline(reason: string, conn: AiConn = 'offline') {
   dropSocket();
-  set({ conn, reason, socket: false, asking: false, queued: [] });
+  set({ conn, reason, socket: false, asking: false });
   dispatch({ type: 'socket', connected: false });
   scheduleRetry(conn);
 }
@@ -276,6 +282,7 @@ async function openSession() {
   }
   if (!session.terminal) session = await withAppUi(session);
   set({ session, conn: 'online', reason: '' });
+  askNextQueued();
 }
 
 // The terminal nodes and title when the session carries none: the app's own GET /mios/ui (its
