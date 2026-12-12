@@ -115,6 +115,7 @@ async function request(path: string, init: Parameters<typeof fetch>[1] = {}, ret
       headers: headers(init.headers as Record<string, string> | undefined)
     });
   } catch (e) {
+    if (init.signal?.aborted) throw e; // stopped by the operator, not an outage
     goOffline('AI Mode did not answer (' + String((e as Error)?.message ?? e) + ').');
     throw e;
   }
@@ -131,10 +132,15 @@ async function request(path: string, init: Parameters<typeof fetch>[1] = {}, ret
 }
 
 // One Ask stream (a new turn or a resumed one) into the newest Ask turn, then the next queued question.
+let askAbort: AbortController | null = null;
+
 async function streamAsk(body: Record<string, unknown>) {
   let failed = false;
+  const abort = new AbortController();
+  askAbort = abort;
   try {
     const res = await request('/mios/ask_stream', {
+      signal: abort.signal,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
@@ -164,11 +170,13 @@ async function streamAsk(body: Record<string, unknown>) {
     }
   } catch (e) {
     failed = true;
-    dispatch({ type: 'ask', ev: { t: 'error', text: 'MiOS AI: ' + String((e as Error)?.message ?? e) } });
+    const text = abort.signal.aborted ? 'Stopped.' : 'MiOS AI: ' + String((e as Error)?.message ?? e);
+    dispatch({ type: 'ask', ev: { t: 'error', text } });
   } finally {
+    if (askAbort === abort) askAbort = null;
     dispatch({ type: 'ask-end', failed, at: Date.now() });
     set({ asking: false });
-    askNextQueued();
+    if (!abort.signal.aborted) askNextQueued();
   }
 }
 
@@ -505,6 +513,9 @@ export const miosAi = {
     }
   },
   async reset() {
+    // Stop ends everything: the Ask answer still streaming and every queued question, then the agent.
+    set({ queued: [] });
+    askAbort?.abort();
     try {
       await json('/reset_task', {});
       dispatch({ type: 'reset' });
